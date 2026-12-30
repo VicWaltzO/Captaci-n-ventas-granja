@@ -640,3 +640,25 @@ public sealed class GuideViewModel : ObservableModel
     public decimal Balance => GuideCalculator.Balance(ToDraft());
     public decimal TotalNet => GuideCalculator.TotalNet(ToDraft());
 
+    private void HandleSectionPriceChanged(WeightGroupViewModel section)
+    {
+        if (_pricesCopiedFromMachos || section.Sex != "Machos" || section.PricePerKg <= 0) return;
+        CopyMachosPriceToBlankCards(section.PricePerKg);
+    }
+
+    private void CopyInitialMachosPricesToBlankCards()
+    {
+        if (_pricesCopiedFromMachos || IsConfirmed) return;
+        var firstMachosPrice = Galpones.SelectMany(galpon => galpon.MachoSections)
+            .Select(section => section.PricePerKg).FirstOrDefault(price => price > 0);
+        if (firstMachosPrice > 0) CopyMachosPriceToBlankCards(firstMachosPrice);
+    }
+
+    private void CopyMachosPriceToBlankCards(decimal pricePerKg)
+    {
+        _pricesCopiedFromMachos = true;
+        foreach (var section in Galpones.SelectMany(galpon => galpon.MachoSections.Concat(galpon.HembraSections)))
+            if (section.PricePerKg == 0) section.PricePerKg = pricePerKg;
+        MarkDirty();
+    }
+
