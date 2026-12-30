@@ -92,11 +92,25 @@ public sealed class WeighingRowViewModel : INotifyPropertyChanged
         }
     }
 
+    public string PromExplanation
+    {
+        get
+        {
+            if (_index >= _group.Tandas.Count || _group.Tandas[_index].GrossKg <= 0 || _group.TotalBaskets <= 0 || _group.BirdsPerBasket <= 0)
+                return "Ingresa bruto, jabas y aves/jaba para calcular el promedio.";
+
+            var grossKg = _group.Tandas[_index].GrossKg;
+            var average = Prom ?? 0;
+            return $"({grossKg:0.0} − ({_group.TareTotal:0.0} × 5 ÷ {_group.TotalBaskets})) ÷ ({_group.BirdsPerBasket} × 5) = {average:0.0} kg/ave";
+        }
+    }
+
     public void Refresh()
     {
         Notify(nameof(TareKg));
         Notify(nameof(GrossKg));
         Notify(nameof(Prom));
+        Notify(nameof(PromExplanation));
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -639,6 +653,7 @@ public sealed class GuideViewModel : ObservableModel
     public decimal PaymentTotal => GuideCalculator.PaymentsTotal(ToDraft());
     public decimal Balance => GuideCalculator.Balance(ToDraft());
     public decimal TotalNet => GuideCalculator.TotalNet(ToDraft());
+    public int TotalBirds => GuideCalculator.TotalBirds(ToDraft());
 
     private void HandleSectionPriceChanged(WeightGroupViewModel section)
     {
@@ -835,6 +850,7 @@ public sealed class GuideViewModel : ObservableModel
         Notify(nameof(PaymentTotal));
         Notify(nameof(Balance));
         Notify(nameof(TotalNet));
+        Notify(nameof(TotalBirds));
     }
 
     private bool SaveDraft()

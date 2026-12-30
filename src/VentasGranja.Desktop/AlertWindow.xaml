@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Width="440" SizeToContent="Height" WindowStyle="None" ResizeMode="NoResize"
         ShowInTaskbar="False" AllowsTransparency="True" Background="Transparent"
-        WindowStartupLocation="CenterOwner" PreviewKeyDown="Window_PreviewKeyDown">
+        WindowStartupLocation="CenterOwner" PreviewKeyDown="Window_PreviewKeyDown" FontFamily="./Assets/Fonts/#Plus Jakarta Sans">
   <Window.Resources>
     <Style x:Key="DialogButtonStyle" TargetType="Button">
       <Setter Property="Foreground" Value="White"/>

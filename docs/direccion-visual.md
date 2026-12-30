@@ -13,19 +13,20 @@ La pantalla se siente tranquila y precisa, inspirada en la claridad de las inter
 - El número de guía se elige entre los códigos `1A`–`12C` con sufijos A, B o C; la fecha se muestra como `dd/MM/yyyy` y se elige en el calendario.
 - Un lote aparece listo al entrar. “Agregar galpón o lote” queda disponible sin competir con la captura principal.
 - El lote muestra galpón, sexo/categoría, precio por kg, jabas y aves.
-- Los registros de peso presentan machos y hembras en tablas paralelas; cada sexo admite hasta 100 filas. Se distinguen con un acento azul para machos y coral para hembras, además de sus encabezados textuales.
+- Los registros de peso presentan machos y hembras en tablas paralelas; cada sexo admite filas variables. El azul más vivo distingue machos y el coral cálido distingue hembras, además de sus encabezados textuales.
 - Pesos de tara y bruto se distinguen por método. Cada bruto incluye su número de jabas; la tara conserva las lecturas por jaba.
 - Buche y Reposición se agregan con botones separados. Pueden mostrarse uno, el otro o ambos cuando correspondan.
 - Un resumen lateral persistente muestra venta, ajustes, pagos y saldo pendiente. El resultado cambia con los datos capturados.
 - Guardado local y sincronización tienen estados con texto explícito. El color acompaña el mensaje, pero no lo reemplaza.
-- El modo claro y oscuro se alternan con un botón de icono en la barra superior; el tema elegido se conserva en la configuración local. Ambos mantienen contraste legible y los acentos azul/coral por sexo.
+- El modo claro y oscuro se alternan con un botón de icono en la barra superior; el tema elegido se conserva en la configuración local. El tema oscuro usa una base casi negra con acentos azules y coral más vivos.
+- Cada tabla muestra su cantidad de filas y un resultado Prom centrado. El detalle del cálculo aparece al pasar sobre el promedio; el resumen estima también el total de aves.
 - Los errores se presentan cerca del campo y describen cómo continuar.
 
 ## Lenguaje visual inicial
 
 - Fondos neutros claros, superficies blancas y separadores discretos.
 - Azul reservado para acciones principales, foco y selección; evitar adornos de color.
-- Tipografía limpia con cifras tabulares en pesos, precios y montos.
+- Plus Jakarta Sans para la interfaz y cifras tabulares para pesos, precios y montos.
 - Espaciado generoso entre bloques y compacto dentro de una tanda o lista de lecturas.
 - Controles con etiquetas explícitas, unidades junto a cada valor y estados de teclado visibles.
 - La interfaz se escala para escritorio Windows y debe seguir siendo legible a 1280 × 720.

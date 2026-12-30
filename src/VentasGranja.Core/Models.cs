@@ -115,6 +115,10 @@ public static class GuideCalculator
     public static decimal TotalNet(GuideDraft guide) => guide.Galpones.Sum(galpon =>
         Sections(galpon, "Machos").Concat(Sections(galpon, "Hembras")).Sum(NetWeight));
 
+    public static int TotalBirds(GuideDraft guide) => guide.Galpones.Sum(galpon =>
+        Sections(galpon, "Machos").Concat(Sections(galpon, "Hembras"))
+            .Sum(section => section.TotalBaskets * section.BirdsPerBasket));
+
     private static IEnumerable<SexWeightDraft> Sections(GalponDraft galpon, string sex)
     {
         var sections = sex == "Machos" ? galpon.MachoSections : galpon.HembraSections;
