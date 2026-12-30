@@ -250,3 +250,59 @@ public partial class MainWindow : Window
         }
     }
 
+    private void AddGalpon_Click(object sender, RoutedEventArgs e) => _viewModel.AddGalpon();
+
+    private void AddMachoSection_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: GalponViewModel galpon }) galpon.AddSection("Machos");
+    }
+
+    private void AddHembraSection_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: GalponViewModel galpon }) galpon.AddSection("Hembras");
+    }
+
+    private void RemoveSection_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: WeightGroupViewModel section })
+            _viewModel.RemoveSection(section);
+    }
+
+    private void MoveDiscountButtons_Click(object sender, RoutedEventArgs e) =>
+        _viewModel.IsSectionDiscountMode = !_viewModel.IsSectionDiscountMode;
+
+    // Only non-primary galpones expose this action in the template.
+    private void RemoveGalpon_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: GalponViewModel galpon })
+        {
+            _viewModel.RemoveGalpon(galpon);
+        }
+    }
+
+    private void GalponCode_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (sender is ComboBox { DataContext: GalponViewModel galpon })
+        {
+            galpon.CommitNameInput();
+        }
+    }
+
+    private void AddBuche_Click(object sender, RoutedEventArgs e) => _viewModel.AddAdjustment("Buche");
+    private void AddReposition_Click(object sender, RoutedEventArgs e) => _viewModel.AddAdjustment("Reposición");
+    private void AddSectionBuche_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: WeightGroupViewModel section }) _viewModel.AddAdjustment("Buche", section);
+    }
+
+    private void AddSectionReposition_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: WeightGroupViewModel section }) _viewModel.AddAdjustment("Reposición", section);
+    }
+
+    private void RemoveAdjustment_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: AdjustmentViewModel adjustment }) _viewModel.RemoveAdjustment(adjustment);
+    }
+    private void AddPayment_Click(object sender, RoutedEventArgs e) => _viewModel.AddPayment();
+
