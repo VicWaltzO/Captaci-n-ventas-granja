@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Shapes;
 using System.Windows.Automation;
 using System.Windows.Interop;
 using System.Globalization;
@@ -129,6 +130,7 @@ public partial class MainWindow : Window
         LightThemeIcon.Visibility = isDarkMode ? Visibility.Visible : Visibility.Collapsed;
         ThemeButton.ToolTip = isDarkMode ? "Cambiar al modo claro" : "Cambiar al modo oscuro";
         AutomationProperties.SetName(ThemeButton, ThemeButton.ToolTip.ToString());
+        UpdateNavigationState();
         if (DateCalendarPopup.IsOpen)
         {
             RefreshCalendar();
@@ -139,6 +141,29 @@ public partial class MainWindow : Window
     {
         ApplyTheme(!_isDarkMode);
         _database.SaveDarkMode(_isDarkMode);
+    }
+
+    private void NavigateSection_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string section }) return;
+        _viewModel.NavigateTo(section);
+        UpdateNavigationState();
+    }
+
+    private void UpdateNavigationState()
+    {
+        SetNavigationItem(GuideNavBackground, GuideNavIcon, GuideNavLabel, _viewModel.IsGuidePage);
+        SetNavigationItem(SalesNavBackground, SalesNavIcon, SalesNavLabel, _viewModel.IsSalesPage);
+        SetNavigationItem(CustomersNavBackground, CustomersNavIcon, CustomersNavLabel, _viewModel.IsCustomersPage);
+    }
+
+    private void SetNavigationItem(Border background, Shape icon, TextBlock label, bool isActive)
+    {
+        background.Background = isActive ? (Brush)Resources["SelectedRowBrush"] : Brushes.Transparent;
+        var foreground = (Brush)Resources[isActive ? "MaleAccentBrush" : "SidebarIconBrush"];
+        icon.Stroke = foreground;
+        label.Foreground = foreground;
+        label.FontWeight = isActive ? FontWeights.SemiBold : FontWeights.Normal;
     }
 
     private void DateCalendarButton_Click(object sender, RoutedEventArgs e)

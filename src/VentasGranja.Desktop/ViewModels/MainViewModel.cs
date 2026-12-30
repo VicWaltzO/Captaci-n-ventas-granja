@@ -553,6 +553,9 @@ public sealed class GuideViewModel : ObservableModel
     private bool _isConfirmed;
     private bool _isSectionDiscountMode;
     private bool _pricesCopiedFromMachos;
+    private string _currentPage = "Guide";
+    private string _salesSearchText = "";
+    private string _customersSearchText = "";
 
     public GuideViewModel(LocalDatabase database)
     {
@@ -606,6 +609,8 @@ public sealed class GuideViewModel : ObservableModel
                 Payments.Add(paymentViewModel);
             }
         }
+
+        RefreshBusinessRecords();
     }
 
     public ObservableCollection<GalponViewModel> Galpones { get; } = [];
@@ -613,6 +618,62 @@ public sealed class GuideViewModel : ObservableModel
     public ObservableCollection<AdjustmentViewModel> GeneralAdjustments { get; } = [];
     public ObservableCollection<DiscountTargetOption> DiscountTargets { get; } = [];
     public ObservableCollection<PaymentViewModel> Payments { get; } = [];
+    public ObservableCollection<ConfirmedGuideSummary> ConfirmedGuides { get; } = [];
+    public ObservableCollection<ConfirmedGuideSummary> FilteredGuides { get; } = [];
+    public ObservableCollection<CustomerSummary> CustomerSummaries { get; } = [];
+    public ObservableCollection<CustomerSummary> FilteredCustomers { get; } = [];
+    public string CurrentPage
+    {
+        get => _currentPage;
+        private set
+        {
+            if (!Set(ref _currentPage, value)) return;
+            Notify(nameof(IsGuidePage));
+            Notify(nameof(IsSalesPage));
+            Notify(nameof(IsCustomersPage));
+        }
+    }
+    public bool IsGuidePage => CurrentPage == "Guide";
+    public bool IsSalesPage => CurrentPage == "Sales";
+    public bool IsCustomersPage => CurrentPage == "Customers";
+    public string SalesSearchText
+    {
+        get => _salesSearchText;
+        set
+        {
+            if (!Set(ref _salesSearchText, value)) return;
+            ApplySalesFilter();
+        }
+    }
+    public string CustomersSearchText
+    {
+        get => _customersSearchText;
+        set
+        {
+            if (!Set(ref _customersSearchText, value)) return;
+            ApplyCustomerFilter();
+        }
+    }
+    public int ConfirmedGuideCount => ConfirmedGuides.Count;
+    public int CustomerCount => CustomerSummaries.Count;
+    public decimal ConfirmedSalesTotal => ConfirmedGuides.Sum(item => item.SaleTotal);
+    public decimal ConfirmedWeightTotal => ConfirmedGuides.Sum(item => item.TotalNetKg);
+    public int ConfirmedBirdTotal => ConfirmedGuides.Sum(item => item.TotalBirds);
+    public decimal OutstandingBalanceTotal => ConfirmedGuides.Sum(item => item.Balance);
+    public bool IsSalesEmpty => FilteredGuides.Count == 0;
+    public bool IsCustomersEmpty => FilteredCustomers.Count == 0;
+    public string SalesEmptyMessage => ConfirmedGuides.Count == 0
+        ? "Todavía no hay guías confirmadas"
+        : "No hay guías que coincidan con la búsqueda";
+    public string SalesEmptyDescription => ConfirmedGuides.Count == 0
+        ? "Cuando confirmes una guía, aparecerá aquí con su venta, peso y saldo."
+        : "Prueba con otro número de guía, cliente o fecha.";
+    public string CustomersEmptyMessage => CustomerSummaries.Count == 0
+        ? "Aún no hay clientes registrados"
+        : "No hay clientes que coincidan con la búsqueda";
+    public string CustomersEmptyDescription => CustomerSummaries.Count == 0
+        ? "Los clientes aparecen aquí al confirmar sus guías."
+        : "Prueba con otro nombre de cliente.";
     public string[] CustomerNames { get; } =
     [
         "Astorga", "Benito", "Billy", "Chayo", "Miguel Chiara", "David Gutierrez",
@@ -761,6 +822,7 @@ public sealed class GuideViewModel : ObservableModel
         Notify(nameof(IsEditable));
         if (SaveDraft())
         {
+            RefreshBusinessRecords();
             return true;
         }
 
@@ -770,6 +832,77 @@ public sealed class GuideViewModel : ObservableModel
     }
 
     public void FlushSave() => SaveDraft();
+
+    public void NavigateTo(string page)
+    {
+        if (page is "Guide" or "Sales" or "Customers") CurrentPage = page;
+    }
+
+    public void RefreshBusinessRecords()
+    {
+        var guides = _database.LoadConfirmedGuides()
+            .Where(guide => guide.IsConfirmed)
+            .OrderByDescending(guide => guide.Date)
+            .ThenByDescending(guide => guide.GuideNumber, StringComparer.Ordinal)
+            .Select(guide => new ConfirmedGuideSummary(guide))
+            .ToList();
+
+        ConfirmedGuides.Clear();
+        foreach (var guide in guides) ConfirmedGuides.Add(guide);
+
+        var customers = guides
+            .Where(guide => !string.IsNullOrWhiteSpace(guide.CustomerName))
+            .GroupBy(guide => guide.CustomerName.Trim(), StringComparer.OrdinalIgnoreCase)
+            .Select(group => new CustomerSummary(group.Key, group.ToList()))
+            .OrderByDescending(customer => customer.TotalSales)
+            .ThenBy(customer => customer.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+        CustomerSummaries.Clear();
+        foreach (var customer in customers) CustomerSummaries.Add(customer);
+
+        Notify(nameof(ConfirmedGuideCount));
+        Notify(nameof(CustomerCount));
+        Notify(nameof(ConfirmedSalesTotal));
+        Notify(nameof(ConfirmedWeightTotal));
+        Notify(nameof(ConfirmedBirdTotal));
+        Notify(nameof(OutstandingBalanceTotal));
+        Notify(nameof(SalesEmptyMessage));
+        Notify(nameof(CustomersEmptyMessage));
+        Notify(nameof(SalesEmptyDescription));
+        Notify(nameof(CustomersEmptyDescription));
+        ApplySalesFilter();
+        ApplyCustomerFilter();
+    }
+
+    private void ApplySalesFilter()
+    {
+        var query = SalesSearchText.Trim();
+        var matchingGuides = ConfirmedGuides.Where(guide =>
+            query.Length == 0 ||
+            guide.GuideNumber.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
+            guide.CustomerName.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
+            guide.Date.ToString("dd/MM/yyyy").Contains(query, StringComparison.OrdinalIgnoreCase));
+
+        FilteredGuides.Clear();
+        foreach (var guide in matchingGuides) FilteredGuides.Add(guide);
+        Notify(nameof(IsSalesEmpty));
+        Notify(nameof(SalesEmptyMessage));
+        Notify(nameof(SalesEmptyDescription));
+    }
+
+    private void ApplyCustomerFilter()
+    {
+        var query = CustomersSearchText.Trim();
+        var matchingCustomers = CustomerSummaries.Where(customer =>
+            query.Length == 0 || customer.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase));
+
+        FilteredCustomers.Clear();
+        foreach (var customer in matchingCustomers) FilteredCustomers.Add(customer);
+        Notify(nameof(IsCustomersEmpty));
+        Notify(nameof(CustomersEmptyMessage));
+        Notify(nameof(CustomersEmptyDescription));
+    }
 
     private void AddGalpon(GalponViewModel galpon, bool save)
     {
@@ -891,4 +1024,52 @@ public sealed class GuideViewModel : ObservableModel
         PricesCopiedFromMachos = _pricesCopiedFromMachos,
         IsConfirmed = IsConfirmed
     };
+}
+
+public sealed class ConfirmedGuideSummary
+{
+    public ConfirmedGuideSummary(GuideDraft guide)
+    {
+        GuideNumber = string.IsNullOrWhiteSpace(guide.GuideNumber) ? "Sin número" : guide.GuideNumber;
+        CustomerName = string.IsNullOrWhiteSpace(guide.CustomerName) ? "Cliente sin nombre" : guide.CustomerName.Trim();
+        Date = guide.Date.ToDateTime(TimeOnly.MinValue);
+        TotalNetKg = GuideCalculator.TotalNet(guide);
+        TotalBirds = GuideCalculator.TotalBirds(guide);
+        SaleTotal = GuideCalculator.SaleTotal(guide);
+        DiscountTotal = GuideCalculator.AdjustmentTotal(guide);
+        PaymentTotal = GuideCalculator.PaymentsTotal(guide);
+        Balance = GuideCalculator.Balance(guide);
+    }
+
+    public string GuideNumber { get; }
+    public string CustomerName { get; }
+    public DateTime Date { get; }
+    public decimal TotalNetKg { get; }
+    public int TotalBirds { get; }
+    public decimal SaleTotal { get; }
+    public decimal DiscountTotal { get; }
+    public decimal PaymentTotal { get; }
+    public decimal Balance { get; }
+}
+
+public sealed class CustomerSummary
+{
+    public CustomerSummary(string name, IReadOnlyList<ConfirmedGuideSummary> guides)
+    {
+        Name = name;
+        GuideCount = guides.Count;
+        LastGuideDate = guides.Max(guide => guide.Date);
+        TotalSales = guides.Sum(guide => guide.SaleTotal);
+        TotalWeightKg = guides.Sum(guide => guide.TotalNetKg);
+        TotalBirds = guides.Sum(guide => guide.TotalBirds);
+        Balance = guides.Sum(guide => guide.Balance);
+    }
+
+    public string Name { get; }
+    public int GuideCount { get; }
+    public DateTime LastGuideDate { get; }
+    public decimal TotalSales { get; }
+    public decimal TotalWeightKg { get; }
+    public int TotalBirds { get; }
+    public decimal Balance { get; }
 }

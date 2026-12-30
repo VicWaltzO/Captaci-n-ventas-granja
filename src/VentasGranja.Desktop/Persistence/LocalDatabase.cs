@@ -77,6 +77,23 @@ public sealed class LocalDatabase
         return json is null ? null : JsonSerializer.Deserialize<GuideDraft>(json);
     }
 
+    public IReadOnlyList<GuideDraft> LoadConfirmedGuides()
+    {
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT payload_json FROM guides WHERE status = 'confirmed';";
+
+        using var reader = command.ExecuteReader();
+        var guides = new List<GuideDraft>();
+        while (reader.Read())
+        {
+            if (JsonSerializer.Deserialize<GuideDraft>(reader.GetString(0)) is { } guide)
+                guides.Add(guide);
+        }
+
+        return guides;
+    }
+
     public void SaveDraft(GuideDraft guide)
     {
         using var connection = OpenConnection();
