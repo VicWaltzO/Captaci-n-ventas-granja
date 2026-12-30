@@ -44,28 +44,35 @@ public partial class MainWindow : Window
 
     private static readonly Dictionary<string, (string Light, string Dark)> ThemePalette = new()
     {
-        ["AppBackgroundBrush"] = ("#F5F6F8", "#0A0D12"),
+        ["AppBackgroundBrush"] = ("#F5F6F8", "#0B0F17"),
         ["SidebarBrush"] = ("#FFFFFF", "#10161F"),
-        ["SurfaceBrush"] = ("#FFFFFF", "#171E27"),
-        ["InputBrush"] = ("#FFFFFF", "#111821"),
-        ["FocusedInputBrush"] = ("#FFFFFF", "#182B2B"),
-        ["AlternateSurfaceBrush"] = ("#F7FAFC", "#1D282B"),
-        ["BorderBrush"] = ("#E1E5E9", "#303A3D"),
+        ["SurfaceBrush"] = ("#FFFFFF", "#131A26"),
+        ["InputBrush"] = ("#FFFFFF", "#1C2536"),
+        ["FocusedInputBrush"] = ("#FFFFFF", "#1C2536"),
+        ["AlternateSurfaceBrush"] = ("#F7FAFC", "#171F2D"),
+        ["BorderBrush"] = ("#E1E5E9", "#263248"),
         ["PrimaryTextBrush"] = ("#202630", "#EDF2F7"),
-        ["SecondaryTextBrush"] = ("#5E6A75", "#B0BBC8"),
+        ["SecondaryTextBrush"] = ("#5E6A75", "#A8B3C3"),
         ["MutedTextBrush"] = ("#68737E", "#92A0AF"),
-        ["MaleHeaderBrush"] = ("#E3EDF7", "#1A302E"),
-        ["MaleAccentBrush"] = ("#2E6EAC", "#74D5C0"),
-        ["FemaleHeaderBrush"] = ("#F5E7E7", "#3B272C"),
-        ["FemaleAccentBrush"] = ("#A94F5A", "#ED9692"),
-        ["QuietButtonBrush"] = ("#F4F8FC", "#20302F"),
-        ["QuietButtonTextBrush"] = ("#2E6799", "#B0E8DA"),
-        ["QuietButtonBorderBrush"] = ("#D3E0EB", "#3A514C"),
-        ["SummaryAccentBrush"] = ("#2D6597", "#A7E4D2"),
-        ["BalanceBrush"] = ("#214F81", "#C3F1E2"),
-        ["PrimaryActionBrush"] = ("#286CA6", "#16836E"),
-        ["SelectedRowBrush"] = ("#E3EFFB", "#203B37"),
-        ["SidebarIconBrush"] = ("#2D6FAD", "#65D6C2")
+        ["FieldFocusBrush"] = ("#2E6EAC", "#62738D"),
+        ["CellFocusBrush"] = ("#3B82F6", "#3B82F6"),
+        ["MaleHeaderBrush"] = ("#E3EDF7", "#1B273A"),
+        ["MaleAccentBrush"] = ("#2E6EAC", "#8BA9D8"),
+        ["MaleGlowBrush"] = ("#263B82F6", "#263B82F6"),
+        ["FemaleHeaderBrush"] = ("#F5E7E7", "#34232D"),
+        ["FemaleAccentBrush"] = ("#A94F5A", "#F17F8A"),
+        ["FemaleGlowBrush"] = ("#26F43F5E", "#26F43F5E"),
+        ["QuietButtonBrush"] = ("#F4F8FC", "#171F2D"),
+        ["QuietButtonTextBrush"] = ("#2E6799", "#A5B6D1"),
+        ["QuietButtonBorderBrush"] = ("#D3E0EB", "#263248"),
+        ["SummaryAccentBrush"] = ("#2D6597", "#A9BCE0"),
+        ["BalanceBrush"] = ("#214F81", "#E5ECF5"),
+        ["PrimaryActionBrush"] = ("#286CA6", "#10B981"),
+        ["ConfirmTextBrush"] = ("#FFFFFF", "#052E16"),
+        ["SyncBadgeBrush"] = ("#FFFFF3DB", "#1FF59E0B"),
+        ["SyncTextBrush"] = ("#8A5A00", "#FBBF24"),
+        ["SelectedRowBrush"] = ("#E3EFFB", "#1C2536"),
+        ["SidebarIconBrush"] = ("#8B9BB4", "#8B9BB4")
     };
 
     private readonly GuideViewModel _viewModel;
@@ -113,8 +120,8 @@ public partial class MainWindow : Window
             Resources[key] = new SolidColorBrush(color);
         }
 
-        var summaryStart = (Color)ColorConverter.ConvertFromString(isDarkMode ? "#1A2C29" : "#F0F4F7")!;
-        var summaryEnd = (Color)ColorConverter.ConvertFromString(isDarkMode ? "#151C21" : "#E5ECF2")!;
+        var summaryStart = (Color)ColorConverter.ConvertFromString(isDarkMode ? "#172235" : "#F0F4F7")!;
+        var summaryEnd = (Color)ColorConverter.ConvertFromString(isDarkMode ? "#131A26" : "#E5ECF2")!;
         Resources["SummaryBrush"] = new LinearGradientBrush(summaryStart, summaryEnd, new Point(0, 0), new Point(1, 1));
 
         _isDarkMode = isDarkMode;
