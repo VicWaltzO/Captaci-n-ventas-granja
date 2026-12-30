@@ -422,3 +422,21 @@ public partial class MainWindow : Window
         return null;
     }
 
+    private void Confirm_Click(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.Confirm())
+        {
+            new AlertWindow("Guía confirmada", "La guía quedó guardada en esta PC.", _isDarkMode, isSuccess: true)
+            {
+                Owner = this
+            }.ShowDialog();
+        }
+        else
+        {
+            new AlertWindow("No se pudo confirmar", _viewModel.SaveStatus, _isDarkMode)
+            {
+                Owner = this
+            }.ShowDialog();
+        }
+    }
+}
