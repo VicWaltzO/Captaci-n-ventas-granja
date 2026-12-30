@@ -151,6 +151,17 @@ public sealed class WeightGroupViewModel : ObservableModel
     public decimal NetWeight => GuideCalculator.NetWeight(ToDraft());
     public decimal SaleAmount => GuideCalculator.LotSaleAmount(ToDraft());
     public int BirdTotal => Taras.Sum(item => item.Birds);
+    public decimal GeneralAverage => Weighings
+        .Select(item => item.Prom)
+        .Where(value => value.HasValue)
+        .Select(value => value.GetValueOrDefault())
+        .DefaultIfEmpty()
+        .Average();
+    public string TareSummaryText => TareTotal == 0 ? string.Empty : $"{TareTotal:N1} kg";
+    public string GrossSummaryText => GrossTotal == 0 ? string.Empty : $"{GrossTotal:N1} kg";
+    public string NetSummaryText => NetWeight == 0 ? string.Empty : $"{NetWeight:N1} kg";
+    public string AverageSummaryText => GeneralAverage == 0 ? string.Empty : $"{GeneralAverage:N1} kg/ave";
+    public string SaleSummaryText => SaleAmount == 0 ? string.Empty : $"S/ {SaleAmount:N2}";
 
     internal void SetSectionNumber(int sectionNumber)
     {
@@ -233,6 +244,12 @@ public sealed class WeightGroupViewModel : ObservableModel
         Notify(nameof(NetWeight));
         Notify(nameof(SaleAmount));
         Notify(nameof(BirdTotal));
+        Notify(nameof(GeneralAverage));
+        Notify(nameof(TareSummaryText));
+        Notify(nameof(GrossSummaryText));
+        Notify(nameof(NetSummaryText));
+        Notify(nameof(AverageSummaryText));
+        Notify(nameof(SaleSummaryText));
         Notify(nameof(TotalBaskets));
         foreach (var row in Weighings) row.Refresh();
         RaiseChanged();
