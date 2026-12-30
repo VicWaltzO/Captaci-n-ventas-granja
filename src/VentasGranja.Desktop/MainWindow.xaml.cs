@@ -306,3 +306,119 @@ public partial class MainWindow : Window
     }
     private void AddPayment_Click(object sender, RoutedEventArgs e) => _viewModel.AddPayment();
 
+    private void AddWeighingRow_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: WeightGroupViewModel weightGroup })
+        {
+            weightGroup.AddWeighingRow();
+        }
+    }
+
+    private void WeighingCell_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (sender is not TextBox textBox || FindAncestor<DataGridCell>(textBox) is not { } cell ||
+            FindAncestor<DataGrid>(textBox) is not { } grid)
+            return;
+
+        if (e.Key == Key.Delete)
+        {
+            if (textBox.DataContext is WeighingRowViewModel row)
+            {
+                if (cell.Column.DisplayIndex == 1) row.TareKg = 0;
+                else if (cell.Column.DisplayIndex == 2) row.GrossKg = 0;
+                textBox.GetBindingExpression(TextBox.TextProperty)?.UpdateTarget();
+            }
+            e.Handled = true;
+            return;
+        }
+
+        var rowIndex = grid.Items.IndexOf(cell.DataContext);
+        var columnIndex = cell.Column.DisplayIndex;
+        var nextRow = rowIndex;
+        var nextColumn = columnIndex;
+        switch (e.Key)
+        {
+            case Key.Enter:
+                nextRow += Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? -1 : 1;
+                break;
+            case Key.Up:
+                nextRow--;
+                break;
+            case Key.Down:
+                nextRow++;
+                break;
+            case Key.Left when columnIndex == 2:
+                nextColumn = 1;
+                break;
+            case Key.Left:
+                nextRow--;
+                nextColumn = 2;
+                break;
+            case Key.Right when columnIndex == 1:
+                nextColumn = 2;
+                break;
+            case Key.Right:
+                nextRow++;
+                nextColumn = 1;
+                break;
+            default:
+                return;
+        }
+
+        if (nextRow < 0 || nextColumn is not (1 or 2)) return;
+        e.Handled = true;
+        NavigateWeighingCell(grid, nextRow, nextColumn);
+    }
+
+    private static void NavigateWeighingCell(DataGrid grid, int rowIndex, int columnIndex)
+    {
+        if (grid.DataContext is WeightGroupViewModel group)
+            while (group.Weighings.Count <= rowIndex) group.AddWeighingRow();
+        if (rowIndex >= grid.Items.Count) return;
+
+        var item = grid.Items[rowIndex];
+        var column = grid.Columns.FirstOrDefault(candidate => candidate.DisplayIndex == columnIndex);
+        if (column is null) return;
+
+        grid.ScrollIntoView(item, column);
+        grid.SelectedItem = item;
+        grid.CurrentCell = new DataGridCellInfo(item, column);
+        grid.UpdateLayout();
+
+        if (grid.ItemContainerGenerator.ContainerFromIndex(rowIndex) is not DataGridRow row) return;
+        var cells = FindVisualChild<DataGridCellsPresenter>(row);
+        var targetCell = cells is null
+            ? null
+            : Enumerable.Range(0, cells.Items.Count)
+                .Select(index => cells.ItemContainerGenerator.ContainerFromIndex(index) as DataGridCell)
+                .FirstOrDefault(candidate => candidate?.Column.DisplayIndex == columnIndex);
+        if (targetCell is null) return;
+
+        targetCell.Focus();
+        if (FindVisualChild<TextBox>(targetCell) is not { } targetTextBox) return;
+        targetTextBox.Focus();
+        targetTextBox.SelectAll();
+    }
+
+    private static T? FindAncestor<T>(DependencyObject element) where T : DependencyObject
+    {
+        var current = element;
+        while (current is not null)
+        {
+            if (current is T match) return match;
+            current = VisualTreeHelper.GetParent(current);
+        }
+        return null;
+    }
+
+    private static T? FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            if (child is T match) return match;
+            if (FindVisualChild<T>(child) is { } descendant) return descendant;
+        }
+        return null;
+    }
+
