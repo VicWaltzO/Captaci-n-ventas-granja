@@ -755,3 +755,124 @@ public sealed class GuideViewModel : ObservableModel
     }
 
     public void FlushSave() => SaveDraft();
+
+    private void AddGalpon(GalponViewModel galpon, bool save)
+    {
+        galpon.Changed += (_, _) => MarkDirty();
+        galpon.PriceChanged += HandleSectionPriceChanged;
+        galpon.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(GalponViewModel.Name)) RefreshDiscountTargets();
+        };
+        galpon.MachoSections.CollectionChanged += (_, _) => RefreshDiscountTargets();
+        galpon.HembraSections.CollectionChanged += (_, _) => RefreshDiscountTargets();
+        Galpones.Add(galpon);
+        RefreshDiscountTargets();
+        RefreshGalponDeleteState();
+        if (save) MarkDirty();
+        RefreshTotals();
+    }
+
+    private void RefreshDiscountTargets()
+    {
+        DiscountTargets.Clear();
+        foreach (var galpon in Galpones)
+        {
+            foreach (var section in galpon.MachoSections.Concat(galpon.HembraSections))
+                DiscountTargets.Add(new DiscountTargetOption(section.SectionId, galpon.Name, section.Sex, section.SectionTitle));
+        }
+        Notify(nameof(DiscountTargets));
+    }
+
+    private void RefreshGalponDeleteState()
+    {
+        for (var index = 0; index < Galpones.Count; index++)
+        {
+            Galpones[index].CanRemove = index > 0;
+        }
+    }
+
+    private void AddAdjustment(AdjustmentViewModel adjustment, bool save)
+    {
+        adjustment.Changed += (_, _) => { RefreshTotals(); MarkDirty(); };
+        Adjustments.Add(adjustment);
+        if (adjustment.IsIndividual)
+        {
+            var section = Galpones.SelectMany(galpon => galpon.MachoSections.Concat(galpon.HembraSections))
+                .FirstOrDefault(item => item.SectionId == adjustment.SectionId);
+            section?.SectionDiscounts.Add(adjustment);
+        }
+        else
+        {
+            GeneralAdjustments.Add(adjustment);
+        }
+        if (save) MarkDirty();
+        RefreshTotals();
+    }
+
+    private void MarkDirty()
+    {
+        if (IsConfirmed)
+        {
+            return;
+        }
+
+        SaveStatus = "Guardando borrador local…";
+        _saveTimer.Stop();
+        _saveTimer.Start();
+        RefreshTotals();
+    }
+
+    private void RefreshTotals()
+    {
+        foreach (var adjustment in Adjustments)
+        {
+            adjustment.RefreshCalculatedAmount(this);
+        }
+
+        Notify(nameof(SaleTotal));
+        Notify(nameof(AdjustmentTotal));
+        Notify(nameof(PaymentTotal));
+        Notify(nameof(Balance));
+        Notify(nameof(TotalNet));
+    }
+
+    private bool SaveDraft()
+    {
+        try
+        {
+            _database.SaveDraft(ToDraft());
+            SaveStatus = IsConfirmed ? "Guía confirmada · guardada en esta PC" : "Borrador guardado en esta PC";
+            return true;
+        }
+        catch (Microsoft.Data.Sqlite.SqliteException exception) when (exception.SqliteErrorCode == 19)
+        {
+            SaveStatus = "Ese número de guía ya existe.";
+            return false;
+        }
+        catch (Microsoft.Data.Sqlite.SqliteException)
+        {
+            SaveStatus = "No se pudo guardar en esta PC. Intenta de nuevo.";
+            return false;
+        }
+        catch (IOException)
+        {
+            SaveStatus = "No se pudo guardar. Revisa el espacio disponible.";
+            return false;
+        }
+    }
+
+    internal GuideDraft ToDraft() => new()
+    {
+        Id = _id,
+        GuideNumber = GuideNumber,
+        CustomerName = CustomerName,
+        Date = DateOnly.FromDateTime(Date),
+        Galpones = Galpones.Select(item => item.ToDraft()).ToList(),
+        Adjustments = Adjustments.Select(item => item.ToDraft()).ToList(),
+        Payments = Payments.Select(item => item.ToDraft()).ToList(),
+        SectionDiscountMode = IsSectionDiscountMode,
+        PricesCopiedFromMachos = _pricesCopiedFromMachos,
+        IsConfirmed = IsConfirmed
+    };
+}
