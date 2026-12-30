@@ -1,0 +1,128 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Automation;
+using System.Windows.Interop;
+using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
+using VentasGranja.Desktop.Persistence;
+using VentasGranja.Desktop.ViewModels;
+
+namespace VentasGranja.Desktop;
+
+public partial class MainWindow : Window
+{
+    private const uint MonitorDefaultToNearest = 2;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeRect
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MonitorInfo
+    {
+        public int Size;
+        public NativeRect Monitor;
+        public NativeRect WorkArea;
+        public uint Flags;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern nint MonitorFromWindow(nint window, uint flags);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetMonitorInfo(nint monitor, ref MonitorInfo info);
+
+    private static readonly Dictionary<string, (string Light, string Dark)> ThemePalette = new()
+    {
+        ["AppBackgroundBrush"] = ("#F5F6F8", "#12161D"),
+        ["SidebarBrush"] = ("#FFFFFF", "#171D26"),
+        ["SurfaceBrush"] = ("#FFFFFF", "#1D2530"),
+        ["InputBrush"] = ("#FFFFFF", "#151B23"),
+        ["FocusedInputBrush"] = ("#FFFFFF", "#253448"),
+        ["AlternateSurfaceBrush"] = ("#F7FAFC", "#222C38"),
+        ["BorderBrush"] = ("#E1E5E9", "#354150"),
+        ["PrimaryTextBrush"] = ("#202630", "#EDF2F7"),
+        ["SecondaryTextBrush"] = ("#5E6A75", "#B0BBC8"),
+        ["MutedTextBrush"] = ("#68737E", "#92A0AF"),
+        ["MaleHeaderBrush"] = ("#EAF1FF", "#1E3450"),
+        ["MaleAccentBrush"] = ("#2059BD", "#93BEFF"),
+        ["FemaleHeaderBrush"] = ("#FFF0EF", "#3F272C"),
+        ["FemaleAccentBrush"] = ("#B64B4A", "#FFA29D"),
+        ["QuietButtonBrush"] = ("#F7FAFF", "#263444"),
+        ["QuietButtonTextBrush"] = ("#2867C1", "#A7CCFF"),
+        ["QuietButtonBorderBrush"] = ("#D8E2F0", "#394A5E"),
+        ["SummaryBrush"] = ("#EDF4FF", "#1D304A"),
+        ["SummaryAccentBrush"] = ("#245BB0", "#A8CAFF"),
+        ["BalanceBrush"] = ("#1457C7", "#B7D3FF"),
+        ["PrimaryActionBrush"] = ("#2169D2", "#3D83E6"),
+        ["SelectedRowBrush"] = ("#EAF1FF", "#2B4059"),
+        ["SidebarIconBrush"] = ("#2867C1", "#46D9BA")
+    };
+
+    private readonly GuideViewModel _viewModel;
+    private readonly LocalDatabase _database;
+    private bool _isDarkMode;
+    private DateTime _calendarMonth;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        _database = new LocalDatabase();
+        _viewModel = new GuideViewModel(_database);
+        DataContext = _viewModel;
+        _calendarMonth = new DateTime(_viewModel.Date.Year, _viewModel.Date.Month, 1);
+        ApplyTheme(_database.LoadDarkMode());
+        Loaded += (_, _) => SizeToActiveMonitor();
+        Closed += (_, _) => _viewModel.FlushSave();
+    }
+
+    private void SizeToActiveMonitor()
+    {
+        var handle = new WindowInteropHelper(this).Handle;
+        var monitor = MonitorFromWindow(handle, MonitorDefaultToNearest);
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        if (monitor == 0 || !GetMonitorInfo(monitor, ref info)) return;
+
+        var source = PresentationSource.FromVisual(this);
+        var deviceToDip = source?.CompositionTarget?.TransformFromDevice ?? Matrix.Identity;
+        var topLeft = deviceToDip.Transform(new Point(info.Monitor.Left, info.Monitor.Top));
+        var bottomRight = deviceToDip.Transform(new Point(info.Monitor.Right, info.Monitor.Bottom));
+        var screenWidth = bottomRight.X - topLeft.X;
+        var screenHeight = bottomRight.Y - topLeft.Y;
+
+        Width = screenWidth * 0.9;
+        Height = screenHeight * 0.9;
+        Left = topLeft.X + (screenWidth - Width) / 2;
+        Top = topLeft.Y + (screenHeight - Height) / 2;
+    }
+
+    private void ApplyTheme(bool isDarkMode)
+    {
+        foreach (var (key, colors) in ThemePalette)
+        {
+            var color = (Color)ColorConverter.ConvertFromString(isDarkMode ? colors.Dark : colors.Light)!;
+            Resources[key] = new SolidColorBrush(color);
+        }
+
+        _isDarkMode = isDarkMode;
+        DarkThemeIcon.Visibility = isDarkMode ? Visibility.Collapsed : Visibility.Visible;
+        LightThemeIcon.Visibility = isDarkMode ? Visibility.Visible : Visibility.Collapsed;
+        ThemeButton.ToolTip = isDarkMode ? "Cambiar al modo claro" : "Cambiar al modo oscuro";
+        AutomationProperties.SetName(ThemeButton, ThemeButton.ToolTip.ToString());
+        if (DateCalendarPopup.IsOpen)
+        {
+            RefreshCalendar();
+        }
+    }
+
+    private void ToggleTheme_Click(object sender, RoutedEventArgs e)
