@@ -60,3 +60,20 @@ public sealed class LocalDatabase
         command.Parameters.AddWithValue("$value", enabled ? "true" : "false");
         command.ExecuteNonQuery();
     }
+
+    public GuideDraft? LoadLatestDraft()
+    {
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT payload_json
+            FROM guides
+            WHERE status = 'draft'
+            ORDER BY updated_utc DESC
+            LIMIT 1;
+            """;
+
+        var json = command.ExecuteScalar() as string;
+        return json is null ? null : JsonSerializer.Deserialize<GuideDraft>(json);
+    }
+
