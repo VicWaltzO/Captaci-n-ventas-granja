@@ -41,3 +41,22 @@ public sealed class LocalDatabase
         command.ExecuteNonQuery();
     }
 
+    public bool LoadDarkMode()
+    {
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT value FROM app_settings WHERE key = 'dark_mode' LIMIT 1;";
+        return string.Equals(command.ExecuteScalar() as string, "true", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public void SaveDarkMode(bool enabled)
+    {
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO app_settings (key, value) VALUES ('dark_mode', $value)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+            """;
+        command.Parameters.AddWithValue("$value", enabled ? "true" : "false");
+        command.ExecuteNonQuery();
+    }
