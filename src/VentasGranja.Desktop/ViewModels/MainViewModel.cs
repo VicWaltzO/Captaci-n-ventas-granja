@@ -527,3 +527,69 @@ public sealed class PaymentViewModel : ObservableModel
     public PaymentDraft ToDraft() => new() { Method = Method, Amount = Amount };
 }
 
+public sealed class GuideViewModel : ObservableModel
+{
+    private readonly LocalDatabase _database;
+    private readonly DispatcherTimer _saveTimer;
+    private readonly Guid _id;
+    private string _guideNumber = "";
+    private string _customerName = "";
+    private DateTime _date = DateTime.Today;
+    private string _saveStatus = "Borrador local";
+    private bool _isConfirmed;
+    private bool _isSectionDiscountMode;
+    private bool _pricesCopiedFromMachos;
+
+    public GuideViewModel(LocalDatabase database)
+    {
+        _database = database;
+        _saveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        _saveTimer.Tick += (_, _) =>
+        {
+            _saveTimer.Stop();
+            SaveDraft();
+        };
+
+        var savedDraft = _database.LoadLatestDraft();
+        _id = savedDraft?.Id ?? Guid.NewGuid();
+        if (savedDraft is null)
+        {
+            AddGalpon(new GalponViewModel(""), save: false);
+        }
+        else
+        {
+            _guideNumber = savedDraft.GuideNumber;
+            _customerName = savedDraft.CustomerName;
+            _date = savedDraft.Date.ToDateTime(TimeOnly.MinValue);
+            _isConfirmed = savedDraft.IsConfirmed;
+            _isSectionDiscountMode = savedDraft.SectionDiscountMode;
+            _pricesCopiedFromMachos = savedDraft.PricesCopiedFromMachos;
+            for (var index = 0; index < savedDraft.Galpones.Count; index++)
+            {
+                var galpon = savedDraft.Galpones[index];
+                var galponViewModel = GalponViewModel.FromDraft(galpon);
+                if (!GalponViewModel.ValidCodes.Contains(galponViewModel.Name, StringComparer.Ordinal))
+                    galponViewModel.Name = GalponViewModel.ValidCodes[Math.Min(index, GalponViewModel.ValidCodes.Length - 1)];
+                AddGalpon(galponViewModel, save: false);
+            }
+
+            CopyInitialMachosPricesToBlankCards();
+
+            foreach (var adjustment in savedDraft.Adjustments)
+            {
+                AddAdjustment(AdjustmentViewModel.FromDraft(adjustment, DiscountTargets), save: false);
+            }
+            if (!_isSectionDiscountMode)
+            {
+                foreach (var individualDiscount in Adjustments.Where(item => item.IsIndividual).ToList())
+                    RemoveAdjustmentCollections(individualDiscount);
+            }
+
+            foreach (var payment in savedDraft.Payments)
+            {
+                var paymentViewModel = new PaymentViewModel { Method = payment.Method, Amount = payment.Amount };
+                paymentViewModel.Changed += (_, _) => MarkDirty();
+                Payments.Add(paymentViewModel);
+            }
+        }
+    }
