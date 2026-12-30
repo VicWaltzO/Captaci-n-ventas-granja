@@ -126,3 +126,8 @@ public partial class MainWindow : Window
     }
 
     private void ToggleTheme_Click(object sender, RoutedEventArgs e)
+    {
+        ApplyTheme(!_isDarkMode);
+        _database.SaveDarkMode(_isDarkMode);
+    }
+
