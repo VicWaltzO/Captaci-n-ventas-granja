@@ -694,3 +694,64 @@ public sealed class GuideViewModel : ObservableModel
         MarkDirty();
     }
 
+    public void AddAdjustment(string type)
+    {
+        var adjustment = new AdjustmentViewModel(type, DiscountTargets);
+        AddAdjustment(adjustment, save: true);
+    }
+
+    public void AddAdjustment(string type, WeightGroupViewModel section)
+    {
+        var adjustment = new AdjustmentViewModel(type, DiscountTargets)
+        {
+            SelectedSectionId = section.SectionId,
+            IsIndividual = true
+        };
+        AddAdjustment(adjustment, save: true);
+    }
+
+    public void RemoveAdjustment(AdjustmentViewModel adjustment)
+    {
+        if (!Adjustments.Remove(adjustment)) return;
+        RemoveAdjustmentCollections(adjustment);
+        RefreshTotals();
+        MarkDirty();
+    }
+
+    private void RemoveAdjustmentCollections(AdjustmentViewModel adjustment)
+    {
+        Adjustments.Remove(adjustment);
+        GeneralAdjustments.Remove(adjustment);
+        foreach (var section in Galpones.SelectMany(galpon => galpon.MachoSections.Concat(galpon.HembraSections)))
+            section.SectionDiscounts.Remove(adjustment);
+    }
+
+    public void AddPayment()
+    {
+        var payment = new PaymentViewModel();
+        payment.Changed += (_, _) => MarkDirty();
+        Payments.Add(payment);
+        MarkDirty();
+    }
+
+    public bool Confirm()
+    {
+        if (string.IsNullOrWhiteSpace(GuideNumber) || string.IsNullOrWhiteSpace(CustomerName))
+        {
+            SaveStatus = "Completa el número de guía y el cliente.";
+            return false;
+        }
+
+        IsConfirmed = true;
+        Notify(nameof(IsEditable));
+        if (SaveDraft())
+        {
+            return true;
+        }
+
+        IsConfirmed = false;
+        Notify(nameof(IsEditable));
+        return false;
+    }
+
+    public void FlushSave() => SaveDraft();
