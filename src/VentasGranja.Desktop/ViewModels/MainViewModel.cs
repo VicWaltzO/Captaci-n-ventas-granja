@@ -517,3 +517,13 @@ public sealed class AdjustmentViewModel : ObservableModel
     }
 }
 
+public sealed class PaymentViewModel : ObservableModel
+{
+    private string _method = "Efectivo";
+    private decimal _amount;
+
+    public string Method { get => _method; set => Set(ref _method, value); }
+    public decimal Amount { get => _amount; set => Set(ref _amount, value); }
+    public PaymentDraft ToDraft() => new() { Method = Method, Amount = Amount };
+}
+
