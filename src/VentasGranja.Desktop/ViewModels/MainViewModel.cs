@@ -406,3 +406,114 @@ public sealed class GalponViewModel : ObservableModel
     };
 }
 
+public sealed record DiscountTargetOption(Guid SectionId, string Galpon, string Sex, string SectionTitle)
+{
+    public string Label => $"{Galpon} · {SectionTitle}";
+}
+
+public sealed class AdjustmentViewModel : ObservableModel
+{
+    private string _type;
+    private string _galpon = "";
+    private string _sex = "";
+    private decimal _quantity;
+    private decimal _kgPerUnit;
+    private decimal _manualAmount;
+    private decimal _calculatedAmount;
+    private string _reason = "";
+    private bool _isIndividual;
+    private bool _isAmountOverridden;
+    private Guid _selectedSectionId;
+
+    public AdjustmentViewModel(string type, ObservableCollection<DiscountTargetOption> availableTargets)
+    {
+        _type = type;
+        AvailableTargets = availableTargets;
+    }
+
+    public string Type { get => _type; set { if (Set(ref _type, value)) Notify(nameof(IsBuche)); } }
+    public string Galpon { get => _galpon; private set { if (Set(ref _galpon, value)) Notify(nameof(ScopeLabel)); } }
+    public string Sex { get => _sex; private set { if (Set(ref _sex, value)) Notify(nameof(ScopeLabel)); } }
+    public Guid SectionId => SelectedSectionId;
+    public ObservableCollection<DiscountTargetOption> AvailableTargets { get; }
+    public Guid SelectedSectionId
+    {
+        get => _selectedSectionId;
+        set
+        {
+            if (!Set(ref _selectedSectionId, value)) return;
+            var target = AvailableTargets.FirstOrDefault(option => option.SectionId == value);
+            if (target is null) return;
+            Galpon = target.Galpon;
+            Sex = target.Sex;
+            Notify(nameof(ScopeLabel));
+        }
+    }
+    public bool IsIndividual { get => _isIndividual; set { if (Set(ref _isIndividual, value)) { Notify(nameof(ScopeLabel)); Notify(nameof(ScopeActionText)); } } }
+    public string ScopeLabel => IsIndividual
+        ? AvailableTargets.FirstOrDefault(option => option.SectionId == SelectedSectionId)?.Label ?? "Sección individual"
+        : "General";
+    public string ScopeActionText => IsIndividual ? "Cambiar a general" : "Cambiar a individual";
+    public decimal Quantity { get => _quantity; set => Set(ref _quantity, value); }
+    public decimal KgPerUnit { get => _kgPerUnit; set => Set(ref _kgPerUnit, value); }
+    public decimal ManualAmount { get => _manualAmount; set { if (Set(ref _manualAmount, value)) Notify(nameof(Amount)); } }
+    public bool IsAmountOverridden { get => _isAmountOverridden; set { if (Set(ref _isAmountOverridden, value)) Notify(nameof(Amount)); } }
+    public decimal Amount
+    {
+        get => IsAmountOverridden ? ManualAmount : CalculatedAmount;
+        set
+        {
+            IsAmountOverridden = true;
+            ManualAmount = value;
+        }
+    }
+    public string Reason { get => _reason; set => Set(ref _reason, value); }
+    public bool IsBuche => Type == "Buche";
+    public decimal CalculatedAmount => _calculatedAmount;
+
+    public void ToggleScope()
+    {
+        if (!IsIndividual && SelectedSectionId == Guid.Empty && AvailableTargets.Count > 0)
+            SelectedSectionId = AvailableTargets[0].SectionId;
+        IsIndividual = !IsIndividual;
+    }
+
+    public void RefreshCalculatedAmount(GuideViewModel guide) =>
+        Set(ref _calculatedAmount, Calculate(guide), nameof(CalculatedAmount));
+
+    public decimal Calculate(GuideViewModel guide)
+        => GuideCalculator.AdjustmentAmount(guide.ToDraft(), ToDraft());
+
+    public AdjustmentDraft ToDraft() => new()
+    {
+        Type = Type,
+        Galpon = Galpon,
+        Sex = Sex,
+        SectionId = SelectedSectionId,
+        IsIndividual = IsIndividual,
+        IsAmountOverridden = IsAmountOverridden,
+        SectionTitle = AvailableTargets.FirstOrDefault(option => option.SectionId == SelectedSectionId)?.SectionTitle ?? "",
+        Quantity = Quantity,
+        KgPerUnit = KgPerUnit,
+        ManualAmount = ManualAmount,
+        Reason = Reason
+    };
+
+    public static AdjustmentViewModel FromDraft(AdjustmentDraft draft, ObservableCollection<DiscountTargetOption> targets)
+    {
+        var viewModel = new AdjustmentViewModel(draft.Type, targets)
+        {
+            Quantity = draft.Quantity,
+            KgPerUnit = draft.KgPerUnit,
+            ManualAmount = draft.ManualAmount,
+            IsAmountOverridden = draft.IsAmountOverridden || (draft.Type == "Reposición" && draft.ManualAmount != 0),
+            Reason = draft.Reason,
+            IsIndividual = draft.IsIndividual
+        };
+        var target = targets.FirstOrDefault(option => option.SectionId == draft.SectionId)
+            ?? targets.FirstOrDefault(option => option.Galpon == draft.Galpon && option.Sex == draft.Sex);
+        if (target is not null) viewModel.SelectedSectionId = target.SectionId;
+        return viewModel;
+    }
+}
+
