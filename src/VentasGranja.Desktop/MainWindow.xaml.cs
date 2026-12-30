@@ -182,3 +182,71 @@ public partial class MainWindow : Window
     private static bool IsValidWeightInput(string value) =>
         string.IsNullOrEmpty(value) || Regex.IsMatch(value, @"^\d*(?:[.,]\d{0,2})?$");
 
+    private void PreviousCalendarMonth_Click(object sender, RoutedEventArgs e)
+    {
+        _calendarMonth = _calendarMonth.AddMonths(-1);
+        RefreshCalendar();
+    }
+
+    private void NextCalendarMonth_Click(object sender, RoutedEventArgs e)
+    {
+        _calendarMonth = _calendarMonth.AddMonths(1);
+        RefreshCalendar();
+    }
+
+    private void RefreshCalendar()
+    {
+        var culture = CultureInfo.GetCultureInfo("es-PE");
+        CalendarMonthLabel.Text = culture.TextInfo.ToTitleCase(_calendarMonth.ToString("MMMM yyyy", culture));
+        CalendarWeekdays.Children.Clear();
+        foreach (var weekday in new[] { "Lu", "Ma", "Mi", "Ju", "Vi", "Sá", "Do" })
+        {
+            CalendarWeekdays.Children.Add(new TextBlock
+            {
+                Text = weekday,
+                Foreground = (Brush)Resources["MutedTextBrush"],
+                FontSize = 10,
+                FontWeight = FontWeights.SemiBold,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 2, 0, 4)
+            });
+        }
+
+        CalendarDays.Children.Clear();
+        var firstDay = new DateTime(_calendarMonth.Year, _calendarMonth.Month, 1);
+        var mondayOffset = ((int)firstDay.DayOfWeek + 6) % 7;
+        var visibleStart = firstDay.AddDays(-mondayOffset);
+        var selectedDate = _viewModel.Date.Date;
+        var dayButtonStyle = (Style)Resources["CalendarDayButtonStyle"];
+        for (var index = 0; index < 42; index++)
+        {
+            var date = visibleStart.AddDays(index);
+            var isSelected = date.Date == selectedDate;
+            var button = new Button
+            {
+                Content = date.Day.ToString(culture),
+                Tag = date,
+                Style = dayButtonStyle,
+                Background = (Brush)Resources[isSelected ? "PrimaryActionBrush" : "SurfaceBrush"],
+                Foreground = isSelected
+                    ? Brushes.White
+                    : (Brush)Resources[date.Month == _calendarMonth.Month ? "PrimaryTextBrush" : "MutedTextBrush"],
+                BorderBrush = (Brush)Resources["MaleAccentBrush"],
+                BorderThickness = date.Date == DateTime.Today && !isSelected ? new Thickness(1) : new Thickness(0),
+                ToolTip = date.ToString("dddd, d MMMM yyyy", culture)
+            };
+            button.Click += CalendarDay_Click;
+            CalendarDays.Children.Add(button);
+        }
+    }
+
+    private void CalendarDay_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: DateTime selectedDate })
+        {
+            _viewModel.Date = selectedDate;
+            DateCalendarPopup.IsOpen = false;
+        }
+    }
+
