@@ -593,3 +593,50 @@ public sealed class GuideViewModel : ObservableModel
             }
         }
     }
+
+    public ObservableCollection<GalponViewModel> Galpones { get; } = [];
+    public ObservableCollection<AdjustmentViewModel> Adjustments { get; } = [];
+    public ObservableCollection<AdjustmentViewModel> GeneralAdjustments { get; } = [];
+    public ObservableCollection<DiscountTargetOption> DiscountTargets { get; } = [];
+    public ObservableCollection<PaymentViewModel> Payments { get; } = [];
+    public string[] CustomerNames { get; } =
+    [
+        "Astorga", "Benito", "Billy", "Chayo", "Miguel Chiara", "David Gutierrez",
+        "Elvira", "Emilio", "Gavilán", "Jhon Lopez", "José Luis Cuadros",
+        "Juan Acuña (Coracora)", "Juan Carlos Acuña (Nazca)", "Kevin", "Maicol Ríos",
+        "Marcelino Yapuchura", "María García", "Miguel Ríos", "Nicolás Castro", "Ober",
+        "Orlando García", "Robert Carbajal", "Romell", "Aldo", "Granjas Amazónicas"
+    ];
+    public string[] PaymentMethods { get; } = ["Efectivo", "Yape", "BCP NC", "BCP Huevos", "Caja Ica"];
+    public string[] Sexes { get; } = ["Machos", "Hembras"];
+    public string GuideNumber { get => _guideNumber == "0" ? "" : _guideNumber; set { if (Set(ref _guideNumber, value)) MarkDirty(); } }
+    public string CustomerName { get => _customerName; set { if (Set(ref _customerName, value)) MarkDirty(); } }
+    public DateTime Date { get => _date; set { if (Set(ref _date, value)) MarkDirty(); } }
+    public string SaveStatus { get => _saveStatus; private set => Set(ref _saveStatus, value); }
+    public bool IsConfirmed { get => _isConfirmed; private set => Set(ref _isConfirmed, value); }
+    public bool IsSectionDiscountMode
+    {
+        get => _isSectionDiscountMode;
+        set
+        {
+            if (!Set(ref _isSectionDiscountMode, value)) return;
+            if (!value)
+            {
+                foreach (var individualDiscount in Adjustments.Where(item => item.IsIndividual).ToList())
+                    RemoveAdjustmentCollections(individualDiscount);
+                RefreshTotals();
+            }
+            Notify(nameof(IsGeneralDiscountMode));
+            Notify(nameof(DiscountButtonText));
+            MarkDirty();
+        }
+    }
+    public bool IsGeneralDiscountMode => !IsSectionDiscountMode;
+    public string DiscountButtonText => IsSectionDiscountMode ? "General" : "Independiente";
+    public bool IsEditable => !IsConfirmed;
+    public decimal SaleTotal => GuideCalculator.SaleTotal(ToDraft());
+    public decimal AdjustmentTotal => GuideCalculator.AdjustmentTotal(ToDraft());
+    public decimal PaymentTotal => GuideCalculator.PaymentsTotal(ToDraft());
+    public decimal Balance => GuideCalculator.Balance(ToDraft());
+    public decimal TotalNet => GuideCalculator.TotalNet(ToDraft());
+
