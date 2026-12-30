@@ -131,3 +131,54 @@ public partial class MainWindow : Window
         _database.SaveDarkMode(_isDarkMode);
     }
 
+    private void DateCalendarButton_Click(object sender, RoutedEventArgs e)
+    {
+        DateCalendarPopup.IsOpen = !DateCalendarPopup.IsOpen;
+        if (DateCalendarPopup.IsOpen)
+        {
+            _calendarMonth = new DateTime(_viewModel.Date.Year, _viewModel.Date.Month, 1);
+            RefreshCalendar();
+        }
+    }
+
+    private void GuideNumber_PreviewTextInput(object sender, System.Windows.Input.TextCompositionEventArgs e)
+    {
+        e.Handled = !e.Text.All(char.IsDigit);
+    }
+
+    private void GuideNumber_Pasting(object sender, DataObjectPastingEventArgs e)
+    {
+        if (!e.DataObject.GetDataPresent(DataFormats.Text) ||
+            e.DataObject.GetData(DataFormats.Text) is not string pastedText ||
+            !pastedText.All(char.IsDigit))
+        {
+            e.CancelCommand();
+        }
+    }
+
+    private void Weight_PreviewTextInput(object sender, System.Windows.Input.TextCompositionEventArgs e)
+    {
+        if (sender is not TextBox textBox) return;
+        var candidate = textBox.Text.Remove(textBox.SelectionStart, textBox.SelectionLength)
+            .Insert(textBox.SelectionStart, e.Text);
+        e.Handled = !IsValidWeightInput(candidate);
+    }
+
+    private void Weight_Pasting(object sender, DataObjectPastingEventArgs e)
+    {
+        if (sender is not TextBox textBox ||
+            !e.DataObject.GetDataPresent(DataFormats.Text) ||
+            e.DataObject.GetData(DataFormats.Text) is not string pastedText)
+        {
+            e.CancelCommand();
+            return;
+        }
+
+        var candidate = textBox.Text.Remove(textBox.SelectionStart, textBox.SelectionLength)
+            .Insert(textBox.SelectionStart, pastedText);
+        if (!IsValidWeightInput(candidate)) e.CancelCommand();
+    }
+
+    private static bool IsValidWeightInput(string value) =>
+        string.IsNullOrEmpty(value) || Regex.IsMatch(value, @"^\d*(?:[.,]\d{0,2})?$");
+
