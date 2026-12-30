@@ -77,3 +77,36 @@ public sealed class LocalDatabase
         return json is null ? null : JsonSerializer.Deserialize<GuideDraft>(json);
     }
 
+    public void SaveDraft(GuideDraft guide)
+    {
+        using var connection = OpenConnection();
+        using var transaction = connection.BeginTransaction();
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            INSERT INTO guides (id, guide_number, status, payload_json, updated_utc)
+            VALUES ($id, $number, $status, $payload, $updated)
+            ON CONFLICT(id) DO UPDATE SET
+                guide_number = excluded.guide_number,
+                status = excluded.status,
+                payload_json = excluded.payload_json,
+                updated_utc = excluded.updated_utc;
+            """;
+        command.Parameters.AddWithValue("$id", guide.Id.ToString());
+        command.Parameters.AddWithValue("$number", string.IsNullOrWhiteSpace(guide.GuideNumber)
+            ? DBNull.Value
+            : guide.GuideNumber.Trim());
+        command.Parameters.AddWithValue("$status", guide.IsConfirmed ? "confirmed" : "draft");
+        command.Parameters.AddWithValue("$payload", JsonSerializer.Serialize(guide));
+        command.Parameters.AddWithValue("$updated", DateTimeOffset.UtcNow.ToString("O"));
+        command.ExecuteNonQuery();
+        transaction.Commit();
+    }
+
+    private SqliteConnection OpenConnection()
+    {
+        var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+        return connection;
+    }
+}
