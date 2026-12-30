@@ -662,3 +662,35 @@ public sealed class GuideViewModel : ObservableModel
         MarkDirty();
     }
 
+    public void AddGalpon()
+    {
+        var usedCodes = Galpones.Select(galpon => galpon.Name).ToHashSet(StringComparer.Ordinal);
+        var nextCode = GalponViewModel.ValidCodes.FirstOrDefault(code => !usedCodes.Contains(code))
+            ?? GalponViewModel.ValidCodes[^1];
+        AddGalpon(new GalponViewModel(nextCode), save: true);
+    }
+
+    public void RemoveGalpon(GalponViewModel galpon)
+    {
+        if (Galpones.Count <= 1 || !Galpones.Remove(galpon)) return;
+        RefreshGalponDeleteState();
+        RefreshTotals();
+        MarkDirty();
+    }
+
+    public void RemoveSection(WeightGroupViewModel section)
+    {
+        var galpon = Galpones.FirstOrDefault(item =>
+            item.MachoSections.Contains(section) || item.HembraSections.Contains(section));
+        if (galpon is null || !section.CanRemove) return;
+
+        foreach (var adjustment in Adjustments
+                     .Where(item => item.IsIndividual && item.SectionId == section.SectionId)
+                     .ToList())
+            RemoveAdjustmentCollections(adjustment);
+
+        if (!galpon.RemoveSection(section)) return;
+        RefreshTotals();
+        MarkDirty();
+    }
+
