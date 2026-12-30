@@ -48,23 +48,23 @@ public partial class MainWindow : Window
         ["SidebarBrush"] = ("#FFFFFF", "#10161F"),
         ["SurfaceBrush"] = ("#FFFFFF", "#171E27"),
         ["InputBrush"] = ("#FFFFFF", "#111821"),
-        ["FocusedInputBrush"] = ("#FFFFFF", "#1B2938"),
-        ["AlternateSurfaceBrush"] = ("#F7FAFC", "#1E2935"),
-        ["BorderBrush"] = ("#E1E5E9", "#2E3A49"),
+        ["FocusedInputBrush"] = ("#FFFFFF", "#182B2B"),
+        ["AlternateSurfaceBrush"] = ("#F7FAFC", "#1D282B"),
+        ["BorderBrush"] = ("#E1E5E9", "#303A3D"),
         ["PrimaryTextBrush"] = ("#202630", "#EDF2F7"),
         ["SecondaryTextBrush"] = ("#5E6A75", "#B0BBC8"),
         ["MutedTextBrush"] = ("#68737E", "#92A0AF"),
-        ["MaleHeaderBrush"] = ("#E3EDF7", "#1B3048"),
-        ["MaleAccentBrush"] = ("#2E6EAC", "#89BDF1"),
+        ["MaleHeaderBrush"] = ("#E3EDF7", "#1A302E"),
+        ["MaleAccentBrush"] = ("#2E6EAC", "#74D5C0"),
         ["FemaleHeaderBrush"] = ("#F5E7E7", "#3B272C"),
         ["FemaleAccentBrush"] = ("#A94F5A", "#ED9692"),
-        ["QuietButtonBrush"] = ("#F4F8FC", "#202D3A"),
-        ["QuietButtonTextBrush"] = ("#2E6799", "#BED9F4"),
-        ["QuietButtonBorderBrush"] = ("#D3E0EB", "#385166"),
-        ["SummaryAccentBrush"] = ("#2D6597", "#B9D5F2"),
-        ["BalanceBrush"] = ("#214F81", "#CBE0F5"),
-        ["PrimaryActionBrush"] = ("#286CA6", "#2F76B3"),
-        ["SelectedRowBrush"] = ("#E3EFFB", "#233C56"),
+        ["QuietButtonBrush"] = ("#F4F8FC", "#20302F"),
+        ["QuietButtonTextBrush"] = ("#2E6799", "#B0E8DA"),
+        ["QuietButtonBorderBrush"] = ("#D3E0EB", "#3A514C"),
+        ["SummaryAccentBrush"] = ("#2D6597", "#A7E4D2"),
+        ["BalanceBrush"] = ("#214F81", "#C3F1E2"),
+        ["PrimaryActionBrush"] = ("#286CA6", "#16836E"),
+        ["SelectedRowBrush"] = ("#E3EFFB", "#203B37"),
         ["SidebarIconBrush"] = ("#2D6FAD", "#65D6C2")
     };
 
@@ -113,8 +113,8 @@ public partial class MainWindow : Window
             Resources[key] = new SolidColorBrush(color);
         }
 
-        var summaryStart = (Color)ColorConverter.ConvertFromString(isDarkMode ? "#192735" : "#F0F4F7")!;
-        var summaryEnd = (Color)ColorConverter.ConvertFromString(isDarkMode ? "#151C25" : "#E5ECF2")!;
+        var summaryStart = (Color)ColorConverter.ConvertFromString(isDarkMode ? "#1A2C29" : "#F0F4F7")!;
+        var summaryEnd = (Color)ColorConverter.ConvertFromString(isDarkMode ? "#151C21" : "#E5ECF2")!;
         Resources["SummaryBrush"] = new LinearGradientBrush(summaryStart, summaryEnd, new Point(0, 0), new Point(1, 1));
 
         _isDarkMode = isDarkMode;

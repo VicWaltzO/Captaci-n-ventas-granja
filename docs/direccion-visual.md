@@ -18,7 +18,7 @@ La pantalla se siente tranquila y precisa, inspirada en la claridad de las inter
 - Buche y Reposición se agregan con botones separados. Pueden mostrarse uno, el otro o ambos cuando correspondan.
 - Un resumen lateral persistente muestra venta, ajustes, pagos y saldo pendiente. El resultado cambia con los datos capturados.
 - Guardado local y sincronización tienen estados con texto explícito. El color acompaña el mensaje, pero no lo reemplaza.
-- El modo claro y oscuro se alternan con un botón de icono en la barra superior; el tema elegido se conserva en la configuración local. El tema oscuro usa una base casi negra con acentos azules y coral más vivos.
+- El modo claro y oscuro se alternan con un botón de icono en la barra superior; el tema elegido se conserva en la configuración local. El tema oscuro usa una base casi negra con acentos verde petróleo y coral.
 - Cada tabla muestra su cantidad de filas y un resultado Prom centrado. El detalle del cálculo aparece al pasar sobre el promedio; el resumen estima también el total de aves.
 - Los errores se presentan cerca del campo y describen cómo continuar.
 
