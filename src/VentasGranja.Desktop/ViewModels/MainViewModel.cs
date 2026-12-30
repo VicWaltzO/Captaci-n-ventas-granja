@@ -282,3 +282,127 @@ public sealed class WeightGroupViewModel : ObservableModel
     };
 }
 
+public sealed class GalponViewModel : ObservableModel
+{
+    public static string[] ValidCodes { get; } = Enumerable.Range(1, 12)
+        .SelectMany(number => new[] { $"{number}A", $"{number}B", $"{number}C" })
+        .ToArray();
+
+    private string _name;
+    private string _nameInput;
+    private bool _canRemove;
+
+    public GalponViewModel(string name)
+    {
+        _name = name;
+        _nameInput = name;
+        AddSection("Machos", markChanged: false);
+        AddSection("Hembras", markChanged: false);
+    }
+
+    public string[] Codes => ValidCodes;
+    public string Name
+    {
+        get => _name;
+        set
+        {
+            var code = (value ?? string.Empty).Trim().ToUpperInvariant();
+            if (!ValidCodes.Contains(code, StringComparer.Ordinal) || !Set(ref _name, code)) return;
+            if (_nameInput != code)
+            {
+                _nameInput = code;
+                Notify(nameof(NameInput));
+            }
+        }
+    }
+    public string NameInput { get => _nameInput; set => Set(ref _nameInput, value); }
+
+    public void CommitNameInput()
+    {
+        var code = (_nameInput ?? string.Empty).Trim().ToUpperInvariant();
+        if (ValidCodes.Contains(code, StringComparer.Ordinal)) Name = code;
+        NameInput = Name;
+    }
+    public bool CanRemove
+    {
+        get => _canRemove;
+        set
+        {
+            if (_canRemove == value) return;
+            _canRemove = value;
+            Notify();
+        }
+    }
+    public ObservableCollection<WeightGroupViewModel> MachoSections { get; } = [];
+    public ObservableCollection<WeightGroupViewModel> HembraSections { get; } = [];
+    public WeightGroupViewModel Machos => MachoSections[0];
+    public WeightGroupViewModel Hembras => HembraSections[0];
+
+    public void AddSection(string sex) => AddSection(sex, markChanged: true);
+
+    private void AddSection(string sex, bool markChanged)
+    {
+        var sections = sex == "Machos" ? MachoSections : HembraSections;
+        var group = new WeightGroupViewModel(sex, sectionNumber: sections.Count + 1);
+        group.Changed += (_, _) => HandleSectionChanged(group);
+        sections.Add(group);
+        RefreshSectionNumbers(sections);
+        if (markChanged) RaiseChanged();
+    }
+
+    public bool RemoveSection(WeightGroupViewModel section)
+    {
+        var sections = section.Sex == "Machos" ? MachoSections : HembraSections;
+        if (sections.Count <= 1 || !section.CanRemove || !sections.Remove(section)) return false;
+
+        RefreshSectionNumbers(sections);
+        RaiseChanged();
+        return true;
+    }
+
+    private static void RefreshSectionNumbers(ObservableCollection<WeightGroupViewModel> sections)
+    {
+        for (var index = 0; index < sections.Count; index++)
+            sections[index].SetSectionNumber(index + 1);
+    }
+
+    private void LoadSections(string sex, IReadOnlyList<SexWeightDraft> drafts)
+    {
+        var sections = sex == "Machos" ? MachoSections : HembraSections;
+        sections.Clear();
+        for (var index = 0; index < drafts.Count; index++)
+        {
+            var group = new WeightGroupViewModel(sex, sectionNumber: index + 1);
+            group.Changed += (_, _) => HandleSectionChanged(group);
+            group.Load(drafts[index]);
+            sections.Add(group);
+        }
+        if (sections.Count == 0) AddSection(sex, markChanged: false);
+    }
+
+    private void HandleSectionChanged(WeightGroupViewModel section)
+    {
+        RaiseChanged();
+        PriceChanged?.Invoke(section);
+    }
+
+    public event Action<WeightGroupViewModel>? PriceChanged;
+
+    public static GalponViewModel FromDraft(GalponDraft draft)
+    {
+        var viewModel = new GalponViewModel(draft.Name);
+        viewModel.LoadSections("Machos", draft.MachoSections.Count > 0 ? draft.MachoSections : [draft.Machos]);
+        viewModel.LoadSections("Hembras", draft.HembraSections.Count > 0 ? draft.HembraSections : [draft.Hembras]);
+        return viewModel;
+    }
+
+    public GalponDraft ToDraft() => new()
+    {
+        Name = Name,
+        Machos = Machos.ToDraft(),
+        Hembras = Hembras.ToDraft(),
+        MachoSections = MachoSections.Select(section => section.ToDraft()).ToList(),
+        HembraSections = HembraSections.Select(section => section.ToDraft()).ToList()
+    };
+}
+
