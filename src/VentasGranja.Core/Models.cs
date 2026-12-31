@@ -21,6 +21,7 @@ public sealed class GalponDraft
     public SexWeightDraft Hembras { get; set; } = new();
     public List<SexWeightDraft> MachoSections { get; set; } = [];
     public List<SexWeightDraft> HembraSections { get; set; } = [];
+    public bool HasExplicitSections { get; set; }
 }
 
 public sealed class SexWeightDraft
@@ -122,6 +123,7 @@ public static class GuideCalculator
     private static IEnumerable<SexWeightDraft> Sections(GalponDraft galpon, string sex)
     {
         var sections = sex == "Machos" ? galpon.MachoSections : galpon.HembraSections;
+        if (galpon.HasExplicitSections) return sections;
         if (sections.Count > 0) return sections;
         return [sex == "Machos" ? galpon.Machos : galpon.Hembras];
     }

@@ -129,7 +129,6 @@ public sealed class WeightGroupViewModel : ObservableModel
     {
         Sex = sex;
         SectionTitle = sectionNumber == 1 ? sex : $"{sex} {sectionNumber}";
-        CanRemove = sectionNumber > 1;
         _pricePerKg = pricePerKg;
         Taras.CollectionChanged += (_, _) => { if (!_isEnsuringRows && !_isLoadingRows) Refresh(); };
         Tandas.CollectionChanged += (_, _) => { if (!_isEnsuringRows && !_isLoadingRows) Refresh(); };
@@ -137,7 +136,7 @@ public sealed class WeightGroupViewModel : ObservableModel
 
     public string Sex { get; }
     public string SectionTitle { get; private set; }
-    public bool CanRemove { get; private set; }
+    public bool CanRemove => true;
     public Guid SectionId { get; private set; } = Guid.NewGuid();
     public ObservableCollection<TareRowViewModel> Taras { get; } = [];
     public ObservableCollection<GrossBatchViewModel> Tandas { get; } = [];
@@ -170,13 +169,6 @@ public sealed class WeightGroupViewModel : ObservableModel
         {
             SectionTitle = title;
             Notify(nameof(SectionTitle));
-        }
-
-        var canRemove = sectionNumber > 1;
-        if (CanRemove != canRemove)
-        {
-            CanRemove = canRemove;
-            Notify(nameof(CanRemove));
         }
     }
 
@@ -366,9 +358,6 @@ public sealed class GalponViewModel : ObservableModel
     }
     public ObservableCollection<WeightGroupViewModel> MachoSections { get; } = [];
     public ObservableCollection<WeightGroupViewModel> HembraSections { get; } = [];
-    public WeightGroupViewModel Machos => MachoSections[0];
-    public WeightGroupViewModel Hembras => HembraSections[0];
-
     public void AddSection(string sex) => AddSection(sex, markChanged: true);
 
     private void AddSection(string sex, bool markChanged)
@@ -384,7 +373,7 @@ public sealed class GalponViewModel : ObservableModel
     public bool RemoveSection(WeightGroupViewModel section)
     {
         var sections = section.Sex == "Machos" ? MachoSections : HembraSections;
-        if (sections.Count <= 1 || !section.CanRemove || !sections.Remove(section)) return false;
+        if (!section.CanRemove || !sections.Remove(section)) return false;
 
         RefreshSectionNumbers(sections);
         RaiseChanged();
@@ -408,7 +397,6 @@ public sealed class GalponViewModel : ObservableModel
             group.Load(drafts[index]);
             sections.Add(group);
         }
-        if (sections.Count == 0) AddSection(sex, markChanged: false);
     }
 
     private void HandleSectionChanged(WeightGroupViewModel section)
@@ -422,18 +410,23 @@ public sealed class GalponViewModel : ObservableModel
     public static GalponViewModel FromDraft(GalponDraft draft)
     {
         var viewModel = new GalponViewModel(draft.Name);
-        viewModel.LoadSections("Machos", draft.MachoSections.Count > 0 ? draft.MachoSections : [draft.Machos]);
-        viewModel.LoadSections("Hembras", draft.HembraSections.Count > 0 ? draft.HembraSections : [draft.Hembras]);
+        viewModel.LoadSections("Machos", draft.HasExplicitSections || draft.MachoSections.Count > 0
+            ? draft.MachoSections
+            : [draft.Machos]);
+        viewModel.LoadSections("Hembras", draft.HasExplicitSections || draft.HembraSections.Count > 0
+            ? draft.HembraSections
+            : [draft.Hembras]);
         return viewModel;
     }
 
     public GalponDraft ToDraft() => new()
     {
         Name = Name,
-        Machos = Machos.ToDraft(),
-        Hembras = Hembras.ToDraft(),
+        Machos = MachoSections.FirstOrDefault()?.ToDraft() ?? new SexWeightDraft(),
+        Hembras = HembraSections.FirstOrDefault()?.ToDraft() ?? new SexWeightDraft(),
         MachoSections = MachoSections.Select(section => section.ToDraft()).ToList(),
-        HembraSections = HembraSections.Select(section => section.ToDraft()).ToList()
+        HembraSections = HembraSections.Select(section => section.ToDraft()).ToList(),
+        HasExplicitSections = true
     };
 }
 
