@@ -333,8 +333,6 @@ public sealed class GalponViewModel : ObservableModel
         _nameInput = name;
         MachoSections.CollectionChanged += (_, _) => RefreshSectionLayout();
         HembraSections.CollectionChanged += (_, _) => RefreshSectionLayout();
-        AddSection("Machos", markChanged: false);
-        AddSection("Hembras", markChanged: false);
     }
 
     public string[] Codes => ValidCodes;
