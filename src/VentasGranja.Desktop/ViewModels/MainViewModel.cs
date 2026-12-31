@@ -122,6 +122,7 @@ public sealed class WeightGroupViewModel : ObservableModel
     private decimal _pricePerKg;
     private int _totalBaskets;
     private int _birdsPerBasket = 8;
+    private int? _totalBirdsOverride;
     private string _galponCode = "";
     private bool _isEnsuringRows;
     private bool _isLoadingRows;
@@ -146,8 +147,52 @@ public sealed class WeightGroupViewModel : ObservableModel
     public ObservableCollection<WeighingRowViewModel> Weighings { get; } = [];
     public ObservableCollection<AdjustmentViewModel> SectionDiscounts { get; } = [];
     public decimal PricePerKg { get => _pricePerKg; set { if (Set(ref _pricePerKg, value)) Refresh(); } }
-    public int TotalBaskets { get => _totalBaskets; set { if (Set(ref _totalBaskets, Math.Max(0, value))) Refresh(); } }
-    public int BirdsPerBasket { get => _birdsPerBasket; set { if (Set(ref _birdsPerBasket, value)) Refresh(); } }
+    public int TotalBaskets
+    {
+        get => _totalBaskets;
+        set
+        {
+            if (!Set(ref _totalBaskets, Math.Max(0, value))) return;
+            _totalBirdsOverride = null;
+            Notify(nameof(TotalBirdsInput));
+            Refresh();
+        }
+    }
+    public int BirdsPerBasket
+    {
+        get => _birdsPerBasket;
+        set
+        {
+            if (!Set(ref _birdsPerBasket, Math.Max(0, value))) return;
+            _totalBirdsOverride = null;
+            Notify(nameof(TotalBirdsInput));
+            Refresh();
+        }
+    }
+    public int TotalBirds => _totalBirdsOverride ?? _totalBaskets * _birdsPerBasket;
+    public string TotalBirdsInput
+    {
+        get => TotalBirds == 0 ? string.Empty : TotalBirds.ToString();
+        set
+        {
+            int? overrideValue;
+            if (string.IsNullOrWhiteSpace(value))
+                overrideValue = null;
+            else if (int.TryParse(value, out var parsed))
+                overrideValue = Math.Max(0, parsed);
+            else
+                return;
+
+            if (_totalBirdsOverride == overrideValue)
+            {
+                Notify(nameof(TotalBirdsInput));
+                return;
+            }
+
+            _totalBirdsOverride = overrideValue;
+            Refresh();
+        }
+    }
     public decimal GrossTotal => Tandas.Sum(item => item.GrossKg);
     public decimal TareTotal => Taras.Sum(item => item.WeightKg);
     public decimal NetWeight => GuideCalculator.NetWeight(ToDraft());
@@ -248,6 +293,8 @@ public sealed class WeightGroupViewModel : ObservableModel
         Notify(nameof(NetWeight));
         Notify(nameof(SaleAmount));
         Notify(nameof(BirdTotal));
+        Notify(nameof(TotalBirds));
+        Notify(nameof(TotalBirdsInput));
         Notify(nameof(GeneralAverage));
         Notify(nameof(TareSummaryText));
         Notify(nameof(GrossSummaryText));
@@ -265,6 +312,7 @@ public sealed class WeightGroupViewModel : ObservableModel
         _pricePerKg = draft.PricePerKg;
         _totalBaskets = draft.TotalBaskets > 0 ? draft.TotalBaskets : draft.Tandas.Sum(row => row.BasketCount);
         _birdsPerBasket = draft.BirdsPerBasket > 0 ? draft.BirdsPerBasket : 8;
+        _totalBirdsOverride = draft.TotalBirdsOverride;
         // Old drafts stored many empty placeholder rows. Keep entered weighings,
         // then let the declared basket count determine the remaining blanks.
         var lastEnteredTare = draft.Taras.FindLastIndex(row => row.WeightKg != 0 || row.Birds != 0);
@@ -302,6 +350,7 @@ public sealed class WeightGroupViewModel : ObservableModel
         PricePerKg = PricePerKg,
         TotalBaskets = TotalBaskets,
         BirdsPerBasket = BirdsPerBasket,
+        TotalBirdsOverride = _totalBirdsOverride,
         Taras = Taras.Select(row => new TareDraft
         {
             Number = row.Number,

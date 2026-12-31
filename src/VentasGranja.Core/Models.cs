@@ -30,6 +30,7 @@ public sealed class SexWeightDraft
     public decimal PricePerKg { get; set; }
     public int TotalBaskets { get; set; }
     public int BirdsPerBasket { get; set; } = 8;
+    public int? TotalBirdsOverride { get; set; }
     public List<TareDraft> Taras { get; set; } = [];
     public List<GrossBatchDraft> Tandas { get; set; } = [];
 }
@@ -118,7 +119,7 @@ public static class GuideCalculator
 
     public static int TotalBirds(GuideDraft guide) => guide.Galpones.Sum(galpon =>
         Sections(galpon, "Machos").Concat(Sections(galpon, "Hembras"))
-            .Sum(section => section.TotalBaskets * section.BirdsPerBasket));
+            .Sum(section => section.TotalBirdsOverride ?? section.TotalBaskets * section.BirdsPerBasket));
 
     private static IEnumerable<SexWeightDraft> Sections(GalponDraft galpon, string sex)
     {
