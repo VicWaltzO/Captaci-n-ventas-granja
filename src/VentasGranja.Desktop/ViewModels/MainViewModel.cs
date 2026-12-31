@@ -122,6 +122,7 @@ public sealed class WeightGroupViewModel : ObservableModel
     private decimal _pricePerKg;
     private int _totalBaskets;
     private int _birdsPerBasket = 8;
+    private string _galponCode = "";
     private bool _isEnsuringRows;
     private bool _isLoadingRows;
 
@@ -136,6 +137,8 @@ public sealed class WeightGroupViewModel : ObservableModel
 
     public string Sex { get; }
     public string SectionTitle { get; private set; }
+    public string GalponCode => _galponCode;
+    public string CardTitle => string.IsNullOrWhiteSpace(GalponCode) ? SectionTitle : $"{GalponCode} · {SectionTitle}";
     public bool CanRemove => true;
     public Guid SectionId { get; private set; } = Guid.NewGuid();
     public ObservableCollection<TareRowViewModel> Taras { get; } = [];
@@ -169,7 +172,16 @@ public sealed class WeightGroupViewModel : ObservableModel
         {
             SectionTitle = title;
             Notify(nameof(SectionTitle));
+            Notify(nameof(CardTitle));
         }
+    }
+
+    internal void SetGalponCode(string code)
+    {
+        if (_galponCode == code) return;
+        _galponCode = code;
+        Notify(nameof(GalponCode));
+        Notify(nameof(CardTitle));
     }
 
     private void AddTareRecord()
@@ -319,6 +331,8 @@ public sealed class GalponViewModel : ObservableModel
     {
         _name = name;
         _nameInput = name;
+        MachoSections.CollectionChanged += (_, _) => RefreshSectionLayout();
+        HembraSections.CollectionChanged += (_, _) => RefreshSectionLayout();
         AddSection("Machos", markChanged: false);
         AddSection("Hembras", markChanged: false);
     }
@@ -331,6 +345,7 @@ public sealed class GalponViewModel : ObservableModel
         {
             var code = (value ?? string.Empty).Trim().ToUpperInvariant();
             if (!ValidCodes.Contains(code, StringComparer.Ordinal) || !Set(ref _name, code)) return;
+            foreach (var section in MachoSections.Concat(HembraSections)) section.SetGalponCode(code);
             if (_nameInput != code)
             {
                 _nameInput = code;
@@ -358,12 +373,23 @@ public sealed class GalponViewModel : ObservableModel
     }
     public ObservableCollection<WeightGroupViewModel> MachoSections { get; } = [];
     public ObservableCollection<WeightGroupViewModel> HembraSections { get; } = [];
+    public IEnumerable<WeightGroupViewModel> SectionCards => MachoSections.Concat(HembraSections);
+    public bool HasMultipleSections => MachoSections.Count + HembraSections.Count > 1;
+    public event Action? SectionLayoutChanged;
     public void AddSection(string sex) => AddSection(sex, markChanged: true);
+
+    private void RefreshSectionLayout()
+    {
+        Notify(nameof(SectionCards));
+        Notify(nameof(HasMultipleSections));
+        SectionLayoutChanged?.Invoke();
+    }
 
     private void AddSection(string sex, bool markChanged)
     {
         var sections = sex == "Machos" ? MachoSections : HembraSections;
         var group = new WeightGroupViewModel(sex, sectionNumber: sections.Count + 1);
+        group.SetGalponCode(Name);
         group.Changed += (_, _) => HandleSectionChanged(group);
         sections.Add(group);
         RefreshSectionNumbers(sections);
@@ -393,6 +419,7 @@ public sealed class GalponViewModel : ObservableModel
         for (var index = 0; index < drafts.Count; index++)
         {
             var group = new WeightGroupViewModel(sex, sectionNumber: index + 1);
+            group.SetGalponCode(Name);
             group.Changed += (_, _) => HandleSectionChanged(group);
             group.Load(drafts[index]);
             sections.Add(group);
@@ -433,6 +460,13 @@ public sealed class GalponViewModel : ObservableModel
 public sealed record DiscountTargetOption(Guid SectionId, string Galpon, string Sex, string SectionTitle)
 {
     public string Label => $"{Galpon} · {SectionTitle}";
+}
+
+public sealed class GalponLayoutRowViewModel(GalponViewModel first, GalponViewModel? second = null)
+{
+    public GalponViewModel First { get; } = first;
+    public GalponViewModel? Second { get; } = second;
+    public bool HasPair => Second is not null;
 }
 
 public sealed class AdjustmentViewModel : ObservableModel
@@ -633,6 +667,7 @@ public sealed class GuideViewModel : ObservableModel
     }
 
     public ObservableCollection<GalponViewModel> Galpones { get; } = [];
+    public ObservableCollection<GalponLayoutRowViewModel> GalponLayoutRows { get; } = [];
     public ObservableCollection<AdjustmentViewModel> Adjustments { get; } = [];
     public ObservableCollection<AdjustmentViewModel> GeneralAdjustments { get; } = [];
     public ObservableCollection<DiscountTargetOption> DiscountTargets { get; } = [];
@@ -770,6 +805,7 @@ public sealed class GuideViewModel : ObservableModel
     public void RemoveGalpon(GalponViewModel galpon)
     {
         if (Galpones.Count <= 1 || !Galpones.Remove(galpon)) return;
+        RefreshGalponLayoutRows();
         RefreshGalponDeleteState();
         RefreshTotals();
         MarkDirty();
@@ -1040,6 +1076,7 @@ public sealed class GuideViewModel : ObservableModel
     {
         galpon.Changed += (_, _) => MarkDirty();
         galpon.PriceChanged += HandleSectionPriceChanged;
+        galpon.SectionLayoutChanged += RefreshGalponLayoutRows;
         galpon.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(GalponViewModel.Name)) RefreshDiscountTargets();
@@ -1047,10 +1084,47 @@ public sealed class GuideViewModel : ObservableModel
         galpon.MachoSections.CollectionChanged += (_, _) => RefreshDiscountTargets();
         galpon.HembraSections.CollectionChanged += (_, _) => RefreshDiscountTargets();
         Galpones.Add(galpon);
+        RefreshGalponLayoutRows();
         RefreshDiscountTargets();
         RefreshGalponDeleteState();
         if (save) MarkDirty();
         RefreshTotals();
+    }
+
+    private void RefreshGalponLayoutRows()
+    {
+        GalponLayoutRows.Clear();
+        GalponViewModel? pendingSingle = null;
+
+        foreach (var galpon in Galpones)
+        {
+            var sectionCount = galpon.MachoSections.Count + galpon.HembraSections.Count;
+            if (sectionCount == 1)
+            {
+                if (pendingSingle is null)
+                {
+                    pendingSingle = galpon;
+                }
+                else
+                {
+                    GalponLayoutRows.Add(new GalponLayoutRowViewModel(pendingSingle, galpon));
+                    pendingSingle = null;
+                }
+
+                continue;
+            }
+
+            if (pendingSingle is not null)
+            {
+                GalponLayoutRows.Add(new GalponLayoutRowViewModel(pendingSingle));
+                pendingSingle = null;
+            }
+
+            GalponLayoutRows.Add(new GalponLayoutRowViewModel(galpon));
+        }
+
+        if (pendingSingle is not null)
+            GalponLayoutRows.Add(new GalponLayoutRowViewModel(pendingSingle));
     }
 
     private void RefreshDiscountTargets()
