@@ -562,7 +562,7 @@ public sealed class GuideViewModel : ObservableModel
 {
     private readonly LocalDatabase _database;
     private readonly DispatcherTimer _saveTimer;
-    private readonly Guid _id;
+    private Guid _id;
     private string _guideNumber = "";
     private string _customerName = "";
     private DateTime _date = DateTime.Today;
@@ -846,6 +846,39 @@ public sealed class GuideViewModel : ObservableModel
         IsConfirmed = false;
         Notify(nameof(IsEditable));
         return false;
+    }
+
+    public void StartNewGuide()
+    {
+        _saveTimer.Stop();
+        _id = Guid.NewGuid();
+
+        _guideNumber = "";
+        _customerName = "";
+        _date = DateTime.Today;
+        _isConfirmed = false;
+        _isSectionDiscountMode = false;
+        _pricesCopiedFromMachos = false;
+
+        Adjustments.Clear();
+        GeneralAdjustments.Clear();
+        Payments.Clear();
+        Galpones.Clear();
+        DiscountTargets.Clear();
+
+        Notify(nameof(GuideNumber));
+        Notify(nameof(CustomerName));
+        Notify(nameof(Date));
+        Notify(nameof(IsConfirmed));
+        Notify(nameof(IsEditable));
+        Notify(nameof(IsSectionDiscountMode));
+        Notify(nameof(IsGeneralDiscountMode));
+        Notify(nameof(DiscountButtonText));
+
+        AddGalpon(new GalponViewModel(""), save: false);
+        CurrentPage = "Guide";
+        RefreshTotals();
+        SaveDraft();
     }
 
     public void FlushSave() => SaveDraft();

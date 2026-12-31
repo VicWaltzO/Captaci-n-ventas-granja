@@ -474,4 +474,11 @@ public partial class MainWindow : Window
             }.ShowDialog();
         }
     }
+
+    private void StartNewGuide_Click(object sender, RoutedEventArgs e)
+    {
+        _viewModel.StartNewGuide();
+        _calendarMonth = new DateTime(_viewModel.Date.Year, _viewModel.Date.Month, 1);
+        GuideContentScrollViewer.ScrollToTop();
+    }
 }
