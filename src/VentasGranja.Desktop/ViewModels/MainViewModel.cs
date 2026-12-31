@@ -509,8 +509,17 @@ public sealed class AdjustmentViewModel : ObservableModel
         IsIndividual = !IsIndividual;
     }
 
-    public void RefreshCalculatedAmount(GuideViewModel guide) =>
-        Set(ref _calculatedAmount, Calculate(guide), nameof(CalculatedAmount));
+    public void RefreshCalculatedAmount(GuideViewModel guide)
+    {
+        if (IsAmountOverridden) return;
+
+        var calculatedAmount = Calculate(guide);
+        if (_calculatedAmount == calculatedAmount) return;
+
+        _calculatedAmount = calculatedAmount;
+        Notify(nameof(CalculatedAmount));
+        Notify(nameof(Amount));
+    }
 
     public decimal Calculate(GuideViewModel guide)
         => GuideCalculator.AdjustmentAmount(guide.ToDraft(), ToDraft());
