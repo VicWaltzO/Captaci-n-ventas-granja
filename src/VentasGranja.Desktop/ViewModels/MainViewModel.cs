@@ -721,12 +721,12 @@ public sealed class GuideViewModel : ObservableModel
         set
         {
             if (!Set(ref _isSectionDiscountMode, value)) return;
-            if (!value)
-            {
-                foreach (var individualDiscount in Adjustments.Where(item => item.IsIndividual).ToList())
-                    RemoveAdjustmentCollections(individualDiscount);
-                RefreshTotals();
-            }
+            var discountsToRemove = Adjustments
+                .Where(item => item.IsIndividual != value)
+                .ToList();
+            foreach (var discount in discountsToRemove)
+                RemoveAdjustmentCollections(discount);
+            RefreshTotals();
             Notify(nameof(IsGeneralDiscountMode));
             Notify(nameof(DiscountButtonText));
             MarkDirty();
