@@ -58,6 +58,7 @@ public sealed class GrossBatchViewModel : ObservableModel
     public int Number { get; }
     public int BasketCount { get => _basketCount; set => Set(ref _basketCount, value); }
     public decimal GrossKg { get => _grossKg; set => Set(ref _grossKg, value); }
+    internal void SetCalculatedBasketCount(int value) => _basketCount = Math.Clamp(value, 0, 5);
 }
 
 public sealed class WeighingRowViewModel : INotifyPropertyChanged
@@ -87,21 +88,51 @@ public sealed class WeighingRowViewModel : INotifyPropertyChanged
         get
         {
             if (_index >= _group.Tandas.Count || _group.Tandas[_index].GrossKg <= 0 || _group.TotalBaskets <= 0 || _group.BirdsPerBasket <= 0) return null;
-            var tareForFiveBaskets = _group.TareTotal * 5m / _group.TotalBaskets;
-            return (_group.Tandas[_index].GrossKg - tareForFiveBaskets) / (_group.BirdsPerBasket * 5m);
+
+            var basketCount = _group.Tandas[_index].BasketCount;
+            if (basketCount <= 0) return null;
+
+            var tareForThisBatch = _group.TareTotal * basketCount / _group.TotalBaskets;
+            var netWeight = _group.Tandas[_index].GrossKg - tareForThisBatch;
+            return netWeight <= 0 ? null : netWeight / (_group.BirdsPerBasket * basketCount);
         }
     }
+
+    public int BirdCount => _index < _group.Tandas.Count
+        ? _group.Tandas[_index].BasketCount * _group.BirdsPerBasket
+        : 0;
+
+    public bool PromIsInvalid
+    {
+        get
+        {
+            if (_index >= _group.Tandas.Count || _group.Tandas[_index].GrossKg <= 0) return false;
+            if (_group.TotalBaskets <= 0 || _group.BirdsPerBasket <= 0 || _group.Tandas[_index].BasketCount <= 0) return true;
+
+            var tareForThisBatch = _group.TareTotal * _group.Tandas[_index].BasketCount / _group.TotalBaskets;
+            return _group.Tandas[_index].GrossKg <= tareForThisBatch;
+        }
+    }
+
+    public string PromDisplay => PromIsInvalid ? "Revisar" : Prom?.ToString("0.0") ?? string.Empty;
 
     public string PromExplanation
     {
         get
         {
-            if (_index >= _group.Tandas.Count || _group.Tandas[_index].GrossKg <= 0 || _group.TotalBaskets <= 0 || _group.BirdsPerBasket <= 0)
-                return "Ingresa bruto, jabas y aves/jaba para calcular el promedio.";
+            if (_index >= _group.Tandas.Count || _group.Tandas[_index].GrossKg <= 0) return string.Empty;
+            if (_group.TotalBaskets <= 0 || _group.BirdsPerBasket <= 0)
+                return "Revisa las jabas totales y las aves por jaba.";
+
+            var basketCount = _group.Tandas[_index].BasketCount;
+            if (basketCount <= 0) return "Esta fila no tiene jabas asignadas. Revisa las jabas totales o agrega una fila de pesada.";
 
             var grossKg = _group.Tandas[_index].GrossKg;
-            var average = Prom ?? 0;
-            return $"({grossKg:0.0} − ({_group.TareTotal:0.0} × 5 ÷ {_group.TotalBaskets})) ÷ ({_group.BirdsPerBasket} × 5) = {average:0.0} kg/ave";
+            var tareForThisBatch = _group.TareTotal * basketCount / _group.TotalBaskets;
+            if (grossKg <= tareForThisBatch)
+                return $"Revisa el bruto: {grossKg:N1} kg no supera la tara prorrateada de {tareForThisBatch:N1} kg para {basketCount} jabas.";
+
+            return string.Empty;
         }
     }
 
@@ -110,6 +141,8 @@ public sealed class WeighingRowViewModel : INotifyPropertyChanged
         Notify(nameof(TareKg));
         Notify(nameof(GrossKg));
         Notify(nameof(Prom));
+        Notify(nameof(PromIsInvalid));
+        Notify(nameof(PromDisplay));
         Notify(nameof(PromExplanation));
     }
 
@@ -199,12 +232,19 @@ public sealed class WeightGroupViewModel : ObservableModel
     public decimal NetWeight => GuideCalculator.NetWeight(ToDraft());
     public decimal SaleAmount => _saleAmount;
     public int BirdTotal => Taras.Sum(item => item.Birds);
-    public decimal GeneralAverage => Weighings
-        .Select(item => item.Prom)
-        .Where(value => value.HasValue)
-        .Select(value => value.GetValueOrDefault())
-        .DefaultIfEmpty()
-        .Average();
+    public decimal GeneralAverage
+    {
+        get
+        {
+            var validRows = Weighings
+                .Where(item => item.Prom.HasValue && item.BirdCount > 0)
+                .ToList();
+            var birdCount = validRows.Sum(item => item.BirdCount);
+            return birdCount == 0
+                ? 0
+                : validRows.Sum(item => item.Prom!.Value * item.BirdCount) / birdCount;
+        }
+    }
     public string TareSummaryText => TareTotal == 0 ? string.Empty : $"{TareTotal:N1} kg";
     public string GrossSummaryText => GrossTotal == 0 ? string.Empty : $"{GrossTotal:N1} kg";
     public string NetSummaryText => NetWeight == 0 ? string.Empty : $"{NetWeight:N1} kg";
@@ -288,6 +328,8 @@ public sealed class WeightGroupViewModel : ObservableModel
             var rowCount = Math.Max(expectedRows, Math.Max(Weighings.Count, Math.Max(Taras.Count, Tandas.Count)));
             while (Taras.Count < rowCount) AddTareRecord();
             while (Tandas.Count < rowCount) AddBatchRecord();
+            for (var index = 0; index < Tandas.Count; index++)
+                Tandas[index].SetCalculatedBasketCount(Math.Clamp(TotalBaskets - (index * 5), 0, 5));
             while (Weighings.Count < rowCount) Weighings.Add(new WeighingRowViewModel(this, Weighings.Count));
         }
         finally
@@ -418,6 +460,14 @@ public sealed class GalponViewModel : ObservableModel
         var code = (_nameInput ?? string.Empty).Trim().ToUpperInvariant();
         if (ValidCodes.Contains(code, StringComparer.Ordinal)) Name = code;
         NameInput = Name;
+    }
+
+    internal void SetNameWithoutCommit(string name)
+    {
+        var code = (name ?? string.Empty).Trim().ToUpperInvariant();
+        if (!ValidCodes.Contains(code, StringComparer.Ordinal)) return;
+        Name = code;
+        NameInput = code;
     }
     public bool CanRemove
     {
@@ -907,10 +957,32 @@ public sealed class GuideViewModel : ObservableModel
 
     public void AddGalpon()
     {
-        var usedCodes = Galpones.Select(galpon => galpon.Name).ToHashSet(StringComparer.Ordinal);
-        var nextCode = GalponViewModel.ValidCodes.FirstOrDefault(code => !usedCodes.Contains(code))
-            ?? GalponViewModel.ValidCodes[^1];
+        var nextCode = NextAvailableGalponCode(null) ?? GalponViewModel.ValidCodes[^1];
         AddGalpon(new GalponViewModel(nextCode), save: true);
+    }
+
+    public void CommitGalponNameInput(GalponViewModel galpon)
+    {
+        var code = (galpon.NameInput ?? string.Empty).Trim().ToUpperInvariant();
+        if (!GalponViewModel.ValidCodes.Contains(code, StringComparer.Ordinal))
+        {
+            galpon.CommitNameInput();
+            return;
+        }
+
+        if (Galpones.Any(item => !ReferenceEquals(item, galpon) && item.Name == code))
+            code = NextAvailableGalponCode(galpon) ?? galpon.Name;
+
+        galpon.SetNameWithoutCommit(code);
+    }
+
+    private string? NextAvailableGalponCode(GalponViewModel? excluding)
+    {
+        var usedCodes = Galpones
+            .Where(item => !ReferenceEquals(item, excluding))
+            .Select(item => item.Name)
+            .ToHashSet(StringComparer.Ordinal);
+        return GalponViewModel.ValidCodes.FirstOrDefault(code => !usedCodes.Contains(code));
     }
 
     public void RemoveGalpon(GalponViewModel galpon)
@@ -1185,6 +1257,11 @@ public sealed class GuideViewModel : ObservableModel
 
     private void AddGalpon(GalponViewModel galpon, bool save)
     {
+        var hadDuplicateCode = GalponViewModel.ValidCodes.Contains(galpon.Name, StringComparer.Ordinal)
+            && Galpones.Any(item => item.Name == galpon.Name);
+        if (hadDuplicateCode && NextAvailableGalponCode(null) is { } availableCode)
+            galpon.SetNameWithoutCommit(availableCode);
+
         galpon.Changed += (_, _) => MarkDirty();
         galpon.PriceChanged += HandleSectionPriceChanged;
         galpon.SectionLayoutChanged += RefreshGalponLayoutRows;
@@ -1198,7 +1275,7 @@ public sealed class GuideViewModel : ObservableModel
         RefreshGalponLayoutRows();
         RefreshDiscountTargets();
         RefreshGalponDeleteState();
-        if (save) MarkDirty();
+        if (save || hadDuplicateCode) MarkDirty();
         RefreshTotals();
     }
 

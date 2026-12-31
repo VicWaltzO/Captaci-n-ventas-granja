@@ -103,12 +103,17 @@ public static class GuideCalculator
         return sectionSale - individualDiscounts - allocatedGeneralDiscounts;
     }
 
-    public static decimal GeneralAverage(GuideDraft guide) =>
-        guide.Galpones
+    public static decimal GeneralAverage(GuideDraft guide)
+    {
+        var values = guide.Galpones
             .SelectMany(galpon => Sections(galpon, "Machos").Concat(Sections(galpon, "Hembras")))
             .SelectMany(PromValues)
-            .DefaultIfEmpty()
-            .Average();
+            .ToList();
+        var birdCount = values.Sum(value => value.BirdCount);
+        return birdCount == 0
+            ? 0
+            : values.Sum(value => value.Average * value.BirdCount) / birdCount;
+    }
 
     public static decimal AdjustmentTotal(GuideDraft guide) => guide.Adjustments.Sum(adjustment =>
         AdjustmentAmount(guide, adjustment));
@@ -158,15 +163,22 @@ public static class GuideCalculator
         return [sex == "Machos" ? galpon.Machos : galpon.Hembras];
     }
 
-    private static IEnumerable<decimal> PromValues(SexWeightDraft section)
+    private static IEnumerable<(decimal Average, int BirdCount)> PromValues(SexWeightDraft section)
     {
         if (section.TotalBaskets <= 0 || section.BirdsPerBasket <= 0) yield break;
 
-        var tareForFiveBaskets = section.Taras.Sum(row => row.WeightKg) * 5m / section.TotalBaskets;
+        var tareTotal = section.Taras.Sum(row => row.WeightKg);
         foreach (var weighing in section.Tandas)
         {
-            if (weighing.GrossKg <= 0) continue;
-            yield return (weighing.GrossKg - tareForFiveBaskets) / (section.BirdsPerBasket * 5m);
+            var basketCount = Math.Clamp(weighing.BasketCount, 0, 5);
+            if (weighing.GrossKg <= 0 || basketCount <= 0) continue;
+
+            var tareForThisBatch = tareTotal * basketCount / section.TotalBaskets;
+            var netWeight = weighing.GrossKg - tareForThisBatch;
+            if (netWeight <= 0) continue;
+
+            var birdCount = section.BirdsPerBasket * basketCount;
+            yield return (netWeight / birdCount, birdCount);
         }
     }
 }

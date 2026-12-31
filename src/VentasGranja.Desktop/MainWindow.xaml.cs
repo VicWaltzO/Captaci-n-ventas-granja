@@ -129,6 +129,7 @@ public partial class MainWindow : Window
     private void GuideContentScrollViewer_ScrollChanged(object sender, ScrollChangedEventArgs e)
     {
         GalponLayoutRowViewModel? activeRow = null;
+        const double galponHeaderHeight = 48;
         foreach (var row in _viewModel.GalponLayoutRows)
         {
             if (GalponLayoutRowsControl.ItemContainerGenerator.ContainerFromItem(row) is not FrameworkElement container)
@@ -137,7 +138,8 @@ public partial class MainWindow : Window
             try
             {
                 var top = container.TransformToAncestor(GuideContentScrollViewer).Transform(new Point(0, 0)).Y;
-                if (top <= 0 && top + container.ActualHeight > 0)
+                // Keep the sticky selector hidden while the real selector is still visible.
+                if (top < -galponHeaderHeight && top + container.ActualHeight > 0)
                 {
                     activeRow = row;
                     break;
@@ -458,7 +460,7 @@ public partial class MainWindow : Window
     {
         if (sender is ComboBox { DataContext: GalponViewModel galpon })
         {
-            galpon.CommitNameInput();
+            _viewModel.CommitGalponNameInput(galpon);
         }
     }
 
