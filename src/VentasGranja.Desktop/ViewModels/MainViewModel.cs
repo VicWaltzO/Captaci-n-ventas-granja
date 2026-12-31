@@ -857,6 +857,90 @@ public sealed class GuideViewModel : ObservableModel
         _saveTimer.Stop();
         if (IsConfirmed && !SaveDraft()) return false;
 
+        ResetGuideState();
+        CurrentPage = "Guide";
+        return SaveDraft();
+    }
+
+    public bool EditConfirmedGuide(Guid id)
+    {
+        _saveTimer.Stop();
+        if (!SaveDraft()) return false;
+
+        var guide = _database.LoadConfirmedGuide(id);
+        if (guide is null)
+        {
+            SaveStatus = "La guía seleccionada ya no está disponible.";
+            return false;
+        }
+
+        _id = guide.Id;
+        _guideNumber = guide.GuideNumber;
+        _customerName = guide.CustomerName;
+        _date = guide.Date.ToDateTime(TimeOnly.MinValue);
+        _isConfirmed = true;
+        _isSectionDiscountMode = guide.SectionDiscountMode;
+        _pricesCopiedFromMachos = guide.PricesCopiedFromMachos;
+
+        Adjustments.Clear();
+        GeneralAdjustments.Clear();
+        Payments.Clear();
+        Galpones.Clear();
+        DiscountTargets.Clear();
+
+        for (var index = 0; index < guide.Galpones.Count; index++)
+        {
+            var galpon = GalponViewModel.FromDraft(guide.Galpones[index]);
+            if (!GalponViewModel.ValidCodes.Contains(galpon.Name, StringComparer.Ordinal))
+                galpon.Name = GalponViewModel.ValidCodes[Math.Min(index, GalponViewModel.ValidCodes.Length - 1)];
+            AddGalpon(galpon, save: false);
+        }
+
+        foreach (var adjustment in guide.Adjustments)
+            AddAdjustment(AdjustmentViewModel.FromDraft(adjustment, DiscountTargets), save: false);
+        if (!_isSectionDiscountMode)
+        {
+            foreach (var individualDiscount in Adjustments.Where(item => item.IsIndividual).ToList())
+                RemoveAdjustmentCollections(individualDiscount);
+        }
+
+        foreach (var payment in guide.Payments)
+        {
+            var paymentViewModel = new PaymentViewModel { Method = payment.Method, Amount = payment.Amount };
+            paymentViewModel.Changed += (_, _) => MarkDirty();
+            Payments.Add(paymentViewModel);
+        }
+
+        Notify(nameof(GuideNumber));
+        Notify(nameof(CustomerName));
+        Notify(nameof(Date));
+        Notify(nameof(IsConfirmed));
+        Notify(nameof(IsSectionDiscountMode));
+        Notify(nameof(IsGeneralDiscountMode));
+        Notify(nameof(DiscountButtonText));
+        RefreshTotals();
+        SaveStatus = "Guía confirmada · guardada en esta PC";
+        CurrentPage = "Guide";
+        return true;
+    }
+
+    public bool DeleteConfirmedGuide(Guid id)
+    {
+        _saveTimer.Stop();
+        if (!_database.DeleteConfirmedGuide(id)) return false;
+
+        if (_id == id)
+        {
+            ResetGuideState();
+            SaveDraft();
+        }
+
+        RefreshBusinessRecords();
+        return true;
+    }
+
+    private void ResetGuideState()
+    {
         _id = Guid.NewGuid();
 
         _guideNumber = "";
@@ -881,9 +965,7 @@ public sealed class GuideViewModel : ObservableModel
         Notify(nameof(DiscountButtonText));
 
         AddGalpon(new GalponViewModel(""), save: false);
-        CurrentPage = "Guide";
         RefreshTotals();
-        return SaveDraft();
     }
 
     public void FlushSave() => SaveDraft();
@@ -1081,6 +1163,7 @@ public sealed class ConfirmedGuideSummary
 {
     public ConfirmedGuideSummary(GuideDraft guide)
     {
+        Id = guide.Id;
         GuideNumber = string.IsNullOrWhiteSpace(guide.GuideNumber) ? "Sin número" : guide.GuideNumber;
         CustomerName = string.IsNullOrWhiteSpace(guide.CustomerName) ? "Cliente sin nombre" : guide.CustomerName.Trim();
         Date = guide.Date.ToDateTime(TimeOnly.MinValue);
@@ -1092,6 +1175,7 @@ public sealed class ConfirmedGuideSummary
         Balance = GuideCalculator.Balance(guide);
     }
 
+    public Guid Id { get; }
     public string GuideNumber { get; }
     public string CustomerName { get; }
     public DateTime Date { get; }

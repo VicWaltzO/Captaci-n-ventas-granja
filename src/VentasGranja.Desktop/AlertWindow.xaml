@@ -50,8 +50,13 @@
           <TextBlock x:Name="DialogMessage" FontSize="13" LineHeight="20" Foreground="{DynamicResource DialogTextBrush}"
                      TextWrapping="Wrap" VerticalAlignment="Center" Margin="14,0,0,0"/>
         </StackPanel>
-        <Button x:Name="OkButton" Grid.Row="2" Content="Entendido" Style="{StaticResource DialogButtonStyle}"
-                HorizontalAlignment="Right" IsDefault="True" IsCancel="True" Click="Close_Click"/>
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right">
+          <Button x:Name="CancelButton" Content="Cancelar" Style="{StaticResource DialogButtonStyle}"
+                  Background="{DynamicResource DialogCancelBrush}" Foreground="{DynamicResource DialogTextBrush}"
+                  Margin="0,0,8,0" Visibility="Collapsed" IsCancel="True" Click="Close_Click"/>
+          <Button x:Name="OkButton" Content="Entendido" Style="{StaticResource DialogButtonStyle}"
+                  IsDefault="True" IsCancel="True" Click="Ok_Click"/>
+        </StackPanel>
       </Grid>
     </Border>
   </Grid>

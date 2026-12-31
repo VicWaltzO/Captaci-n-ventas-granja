@@ -94,6 +94,24 @@ public sealed class LocalDatabase
         return guides;
     }
 
+    public GuideDraft? LoadConfirmedGuide(Guid id)
+    {
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT payload_json FROM guides WHERE id = $id AND status = 'confirmed' LIMIT 1;";
+        command.Parameters.AddWithValue("$id", id.ToString());
+        return command.ExecuteScalar() is string json ? JsonSerializer.Deserialize<GuideDraft>(json) : null;
+    }
+
+    public bool DeleteConfirmedGuide(Guid id)
+    {
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM guides WHERE id = $id AND status = 'confirmed';";
+        command.Parameters.AddWithValue("$id", id.ToString());
+        return command.ExecuteNonQuery() == 1;
+    }
+
     public void SaveDraft(GuideDraft guide)
     {
         using var connection = OpenConnection();

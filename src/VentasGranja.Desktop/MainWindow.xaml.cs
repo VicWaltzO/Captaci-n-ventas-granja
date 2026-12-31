@@ -87,6 +87,8 @@ public partial class MainWindow : Window
         _database = new LocalDatabase();
         _viewModel = new GuideViewModel(_database);
         DataContext = _viewModel;
+        SalesPageView.EditGuideRequested += SalesPage_EditGuideRequested;
+        SalesPageView.DeleteGuideRequested += SalesPage_DeleteGuideRequested;
         _calendarMonth = new DateTime(_viewModel.Date.Year, _viewModel.Date.Month, 1);
         ApplyTheme(_database.LoadDarkMode());
         Loaded += (_, _) => SizeToActiveMonitor();
@@ -148,6 +150,44 @@ public partial class MainWindow : Window
         if (sender is not Button { Tag: string section }) return;
         _viewModel.NavigateTo(section);
         UpdateNavigationState();
+    }
+
+    private void SalesPage_EditGuideRequested(ConfirmedGuideSummary guide)
+    {
+        if (!_viewModel.EditConfirmedGuide(guide.Id))
+        {
+            new AlertWindow("No se pudo abrir la guía", _viewModel.SaveStatus, _isDarkMode)
+            {
+                Owner = this
+            }.ShowDialog();
+            return;
+        }
+
+        _calendarMonth = new DateTime(_viewModel.Date.Year, _viewModel.Date.Month, 1);
+        GuideContentScrollViewer.ScrollToTop();
+        UpdateNavigationState();
+    }
+
+    private void SalesPage_DeleteGuideRequested(ConfirmedGuideSummary guide)
+    {
+        var confirmation = new AlertWindow(
+            "Eliminar guía",
+            $"¿Eliminar la guía {guide.GuideNumber} de {guide.CustomerName}? Se borrarán sus datos de venta y no se podrán recuperar.",
+            _isDarkMode,
+            isConfirmation: true)
+        {
+            Owner = this
+        };
+
+        if (confirmation.ShowDialog() != true) return;
+
+        if (!_viewModel.DeleteConfirmedGuide(guide.Id))
+        {
+            new AlertWindow("No se pudo eliminar la guía", "El registro ya no está disponible. Actualiza la lista e inténtalo de nuevo.", _isDarkMode)
+            {
+                Owner = this
+            }.ShowDialog();
+        }
     }
 
     private void UpdateNavigationState()

@@ -2,7 +2,23 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Background="Transparent" FontFamily="./Assets/Fonts/#Plus Jakarta Sans">
-  <UserControl.Resources><BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/></UserControl.Resources>
+  <UserControl.Resources>
+    <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
+    <Style x:Key="GuideRowActionButton" TargetType="Button">
+      <Setter Property="Width" Value="28"/><Setter Property="Height" Value="28"/><Setter Property="Margin" Value="2,0"/>
+      <Setter Property="Padding" Value="0"/><Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="ActionSurface" Background="{TemplateBinding Background}" CornerRadius="7">
+          <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ActionSurface" Property="Background" Value="{DynamicResource SelectedRowBrush}"/></Trigger>
+          <Trigger Property="IsPressed" Value="True"><Setter TargetName="ActionSurface" Property="Opacity" Value="0.72"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+  </UserControl.Resources>
   <Grid Margin="25,21,25,25">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto"/>
@@ -63,11 +79,19 @@
             <DataTemplate>
               <Border Background="{DynamicResource AlternateSurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="9" Padding="13,12">
                 <Grid>
-                  <Grid.ColumnDefinitions><ColumnDefinition Width="82"/><ColumnDefinition Width="*"/><ColumnDefinition Width="145"/><ColumnDefinition Width="150"/></Grid.ColumnDefinitions>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="82"/><ColumnDefinition Width="*"/><ColumnDefinition Width="145"/><ColumnDefinition Width="150"/><ColumnDefinition Width="66"/></Grid.ColumnDefinitions>
                   <StackPanel VerticalAlignment="Center"><TextBlock Text="GUÍA" FontSize="9" FontWeight="SemiBold" Foreground="{DynamicResource MutedTextBrush}"/><TextBlock Text="{Binding GuideNumber}" Margin="0,3,0,0" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/></StackPanel>
                   <StackPanel Grid.Column="1" VerticalAlignment="Center"><TextBlock Text="{Binding CustomerName}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/><TextBlock Text="{Binding Date, StringFormat={}{0:dd MMM yyyy}}" Margin="0,4,0,0" FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}"/></StackPanel>
                   <StackPanel Grid.Column="2" VerticalAlignment="Center"><TextBlock Text="{Binding TotalNetKg, StringFormat={}{0:N1} kg}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/><TextBlock Text="{Binding TotalBirds, StringFormat={}{0:N0} aves}" Margin="0,4,0,0" FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}"/></StackPanel>
                   <StackPanel Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Right"><TextBlock Text="{Binding SaleTotal, StringFormat=S/ {0:N2}}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" TextAlignment="Right" Typography.NumeralAlignment="Tabular"/><TextBlock Text="{Binding Balance, StringFormat=Saldo S/ {0:N2}}" Margin="0,4,0,0" FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}" TextAlignment="Right" Typography.NumeralAlignment="Tabular"/></StackPanel>
+                  <StackPanel Grid.Column="4" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button Style="{StaticResource GuideRowActionButton}" ToolTip="Editar guía" AutomationProperties.Name="Editar guía" Click="EditGuide_Click">
+                      <Path Data="M3,10.8 L10.8,3 A2,2 0 0 1 13.6,5.8 L5.8,13.6 L2.5,14.5 Z M9.5,4.5 L12.5,7.5" Stroke="{DynamicResource QuietButtonTextBrush}" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Fill="Transparent" Width="15" Height="15" Stretch="Uniform"/>
+                    </Button>
+                    <Button Style="{StaticResource GuideRowActionButton}" ToolTip="Eliminar guía" AutomationProperties.Name="Eliminar guía" Click="DeleteGuide_Click">
+                      <Path Data="M4,5 H12 M5,5 V13 H11 V5 M6,5 V3 H10 V5 M7,7 V11 M9,7 V11" Stroke="{DynamicResource FemaleAccentBrush}" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="14" Height="14" Stretch="Uniform"/>
+                    </Button>
+                  </StackPanel>
                 </Grid>
               </Border>
             </DataTemplate>
