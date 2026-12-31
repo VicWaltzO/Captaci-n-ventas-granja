@@ -734,7 +734,7 @@ public sealed class GuideViewModel : ObservableModel
     }
     public bool IsGeneralDiscountMode => !IsSectionDiscountMode;
     public string DiscountButtonText => IsSectionDiscountMode ? "General" : "Independiente";
-    public bool IsEditable => !IsConfirmed;
+    public bool IsEditable => true;
     public decimal SaleTotal => GuideCalculator.SaleTotal(ToDraft());
     public decimal AdjustmentTotal => GuideCalculator.AdjustmentTotal(ToDraft());
     public decimal PaymentTotal => GuideCalculator.PaymentsTotal(ToDraft());
@@ -844,22 +844,19 @@ public sealed class GuideViewModel : ObservableModel
             return false;
         }
 
+        var wasConfirmed = IsConfirmed;
         IsConfirmed = true;
-        Notify(nameof(IsEditable));
-        if (SaveDraft())
-        {
-            RefreshBusinessRecords();
-            return true;
-        }
+        if (SaveDraft()) return true;
 
-        IsConfirmed = false;
-        Notify(nameof(IsEditable));
+        if (!wasConfirmed) IsConfirmed = false;
         return false;
     }
 
-    public void StartNewGuide()
+    public bool StartNewGuide()
     {
         _saveTimer.Stop();
+        if (IsConfirmed && !SaveDraft()) return false;
+
         _id = Guid.NewGuid();
 
         _guideNumber = "";
@@ -879,7 +876,6 @@ public sealed class GuideViewModel : ObservableModel
         Notify(nameof(CustomerName));
         Notify(nameof(Date));
         Notify(nameof(IsConfirmed));
-        Notify(nameof(IsEditable));
         Notify(nameof(IsSectionDiscountMode));
         Notify(nameof(IsGeneralDiscountMode));
         Notify(nameof(DiscountButtonText));
@@ -887,7 +883,7 @@ public sealed class GuideViewModel : ObservableModel
         AddGalpon(new GalponViewModel(""), save: false);
         CurrentPage = "Guide";
         RefreshTotals();
-        SaveDraft();
+        return SaveDraft();
     }
 
     public void FlushSave() => SaveDraft();
@@ -1019,12 +1015,7 @@ public sealed class GuideViewModel : ObservableModel
 
     private void MarkDirty()
     {
-        if (IsConfirmed)
-        {
-            return;
-        }
-
-        SaveStatus = "Guardando borrador local…";
+        SaveStatus = IsConfirmed ? "Guardando cambios locales…" : "Guardando borrador local…";
         _saveTimer.Stop();
         _saveTimer.Start();
         RefreshTotals();
@@ -1051,6 +1042,7 @@ public sealed class GuideViewModel : ObservableModel
         {
             _database.SaveDraft(ToDraft());
             SaveStatus = IsConfirmed ? "Guía confirmada · guardada en esta PC" : "Borrador guardado en esta PC";
+            if (IsConfirmed) RefreshBusinessRecords();
             return true;
         }
         catch (Microsoft.Data.Sqlite.SqliteException exception) when (exception.SqliteErrorCode == 19)

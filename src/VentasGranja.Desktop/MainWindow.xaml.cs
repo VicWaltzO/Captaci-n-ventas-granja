@@ -461,7 +461,7 @@ public partial class MainWindow : Window
     {
         if (_viewModel.Confirm())
         {
-            new AlertWindow("Guía confirmada", "La guía quedó guardada en esta PC.", _isDarkMode, isSuccess: true)
+            new AlertWindow("Pesaje guardado", "Puedes seguir editando la guía; los cambios se guardan automáticamente.", _isDarkMode, isSuccess: true)
             {
                 Owner = this
             }.ShowDialog();
@@ -477,7 +477,15 @@ public partial class MainWindow : Window
 
     private void StartNewGuide_Click(object sender, RoutedEventArgs e)
     {
-        _viewModel.StartNewGuide();
+        if (!_viewModel.StartNewGuide())
+        {
+            new AlertWindow("No se pudo iniciar la nueva guía", _viewModel.SaveStatus, _isDarkMode)
+            {
+                Owner = this
+            }.ShowDialog();
+            return;
+        }
+
         _calendarMonth = new DateTime(_viewModel.Date.Year, _viewModel.Date.Month, 1);
         GuideContentScrollViewer.ScrollToTop();
     }
