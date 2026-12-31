@@ -61,8 +61,8 @@ public partial class MainWindow : Window
         ["MutedTextBrush"] = ("#68737E", "#92A0AF"),
         ["FieldFocusBrush"] = ("#2E6EAC", "#62738D"),
         ["CellFocusBrush"] = ("#3B82F6", "#3B82F6"),
-        ["MaleHeaderBrush"] = ("#E3EDF7", "#1B273A"),
-        ["MaleAccentBrush"] = ("#2E6EAC", "#8BA9D8"),
+        ["MaleHeaderBrush"] = ("#E3FBF7", "#14312E"),
+        ["MaleAccentBrush"] = ("#007F73", "#3BE3C8"),
         ["MaleGlowBrush"] = ("#263B82F6", "#263B82F6"),
         ["MaleAddSectionSurfaceBrush"] = ("#E3FBF7", "#14312E"),
         ["MaleAddSectionAccentBrush"] = ("#007F73", "#3BE3C8"),
@@ -149,8 +149,12 @@ public partial class MainWindow : Window
             }
         }
 
-        StickyGalponHeader.Content = activeRow;
-        StickyGalponHeader.Visibility = activeRow is null ? Visibility.Collapsed : Visibility.Visible;
+        if (!ReferenceEquals(StickyGalponHeader.Content, activeRow))
+            StickyGalponHeader.Content = activeRow;
+
+        var stickyVisibility = activeRow is null ? Visibility.Collapsed : Visibility.Visible;
+        if (StickyGalponHeader.Visibility != stickyVisibility)
+            StickyGalponHeader.Visibility = stickyVisibility;
     }
 
     private void SizeToActiveMonitor()
