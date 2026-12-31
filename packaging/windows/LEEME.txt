@@ -1,0 +1,19 @@
+INSTALACIÓN DE VENTAS GRANJA
+
+1. Extrae todos los archivos del ZIP en una carpeta.
+2. Ejecuta Instalar.bat.
+3. La aplicación se instalará para el usuario actual y se abrirá al terminar.
+
+Se instala en:
+%LOCALAPPDATA%\Programs\Ventas Granja
+
+No requiere instalar .NET por separado. Este paquete es para Windows x64.
+
+Para desinstalar, usa Configuración > Aplicaciones > Aplicaciones instaladas
+y selecciona Ventas Granja.
+
+La base de datos se conserva al desinstalar y está en:
+%LOCALAPPDATA%\VentasGranja\ventas.db
+
+Cada PC mantiene su propia base local; este instalador no configura
+sincronización entre equipos.
