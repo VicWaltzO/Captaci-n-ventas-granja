@@ -120,6 +120,7 @@ public sealed class WeighingRowViewModel : INotifyPropertyChanged
 public sealed class WeightGroupViewModel : ObservableModel
 {
     private decimal _pricePerKg;
+    private decimal _saleAmount;
     private int _totalBaskets;
     private int _birdsPerBasket = 8;
     private int? _totalBirdsOverride;
@@ -196,7 +197,7 @@ public sealed class WeightGroupViewModel : ObservableModel
     public decimal GrossTotal => Tandas.Sum(item => item.GrossKg);
     public decimal TareTotal => Taras.Sum(item => item.WeightKg);
     public decimal NetWeight => GuideCalculator.NetWeight(ToDraft());
-    public decimal SaleAmount => GuideCalculator.LotSaleAmount(ToDraft());
+    public decimal SaleAmount => _saleAmount;
     public int BirdTotal => Taras.Sum(item => item.Birds);
     public decimal GeneralAverage => Weighings
         .Select(item => item.Prom)
@@ -209,6 +210,16 @@ public sealed class WeightGroupViewModel : ObservableModel
     public string NetSummaryText => NetWeight == 0 ? string.Empty : $"{NetWeight:N1} kg";
     public string AverageSummaryText => GeneralAverage == 0 ? string.Empty : $"{GeneralAverage:N1} kg/ave";
     public string SaleSummaryText => SaleAmount == 0 ? string.Empty : $"S/ {SaleAmount:N2}";
+
+    internal void RefreshSaleAmount(GuideDraft guide)
+    {
+        var saleAmount = GuideCalculator.SectionSaleAmount(guide, SectionId);
+        if (_saleAmount == saleAmount) return;
+
+        _saleAmount = saleAmount;
+        Notify(nameof(SaleAmount));
+        Notify(nameof(SaleSummaryText));
+    }
 
     internal void SetSectionNumber(int sectionNumber)
     {
@@ -527,6 +538,8 @@ public sealed class AdjustmentViewModel : ObservableModel
     private decimal _kgPerUnit;
     private decimal _manualAmount;
     private decimal _calculatedAmount;
+    private bool _isQuantityOverridden;
+    private bool _isKgPerUnitOverridden;
     private string _reason = "";
     private bool _isIndividual;
     private bool _isAmountOverridden;
@@ -561,8 +574,26 @@ public sealed class AdjustmentViewModel : ObservableModel
         ? AvailableTargets.FirstOrDefault(option => option.SectionId == SelectedSectionId)?.Label ?? "Sección individual"
         : "General";
     public string ScopeActionText => IsIndividual ? "Cambiar a general" : "Cambiar a individual";
-    public decimal Quantity { get => _quantity; set => Set(ref _quantity, value); }
-    public decimal KgPerUnit { get => _kgPerUnit; set => Set(ref _kgPerUnit, value); }
+    public decimal Quantity
+    {
+        get => _quantity;
+        set
+        {
+            if (_quantity == value) return;
+            _isQuantityOverridden = true;
+            Set(ref _quantity, value);
+        }
+    }
+    public decimal KgPerUnit
+    {
+        get => _kgPerUnit;
+        set
+        {
+            if (_kgPerUnit == value) return;
+            _isKgPerUnitOverridden = true;
+            Set(ref _kgPerUnit, value);
+        }
+    }
     public decimal ManualAmount { get => _manualAmount; set { if (Set(ref _manualAmount, value)) Notify(nameof(Amount)); } }
     public bool IsAmountOverridden { get => _isAmountOverridden; set { if (Set(ref _isAmountOverridden, value)) Notify(nameof(Amount)); } }
     public decimal Amount
@@ -585,20 +616,42 @@ public sealed class AdjustmentViewModel : ObservableModel
         IsIndividual = !IsIndividual;
     }
 
-    public void RefreshCalculatedAmount(GuideViewModel guide)
+    public void RefreshAutomaticInputs(GuideViewModel guide)
+    {
+        var target = IsIndividual ? guide.FindSection(SelectedSectionId) : null;
+
+        if (Type == "Buche" && !_isQuantityOverridden)
+        {
+            var quantity = IsIndividual ? target?.TotalBirds ?? 0 : guide.TotalBirds;
+            if (_quantity != quantity)
+            {
+                _quantity = quantity;
+                Notify(nameof(Quantity));
+            }
+        }
+
+        if (Type == "Reposición" && !_isKgPerUnitOverridden)
+        {
+            var kgPerUnit = IsIndividual ? target?.GeneralAverage ?? 0 : guide.GeneralAverage;
+            if (_kgPerUnit != kgPerUnit)
+            {
+                _kgPerUnit = kgPerUnit;
+                Notify(nameof(KgPerUnit));
+            }
+        }
+    }
+
+    public void RefreshCalculatedAmount(GuideDraft guide)
     {
         if (IsAmountOverridden) return;
 
-        var calculatedAmount = Calculate(guide);
+        var calculatedAmount = GuideCalculator.AdjustmentAmount(guide, ToDraft());
         if (_calculatedAmount == calculatedAmount) return;
 
         _calculatedAmount = calculatedAmount;
         Notify(nameof(CalculatedAmount));
         Notify(nameof(Amount));
     }
-
-    public decimal Calculate(GuideViewModel guide)
-        => GuideCalculator.AdjustmentAmount(guide.ToDraft(), ToDraft());
 
     public AdjustmentDraft ToDraft() => new()
     {
@@ -609,6 +662,8 @@ public sealed class AdjustmentViewModel : ObservableModel
         IsIndividual = IsIndividual,
         IsAmountOverridden = IsAmountOverridden,
         SectionTitle = AvailableTargets.FirstOrDefault(option => option.SectionId == SelectedSectionId)?.SectionTitle ?? "",
+        IsQuantityOverridden = _isQuantityOverridden,
+        IsKgPerUnitOverridden = _isKgPerUnitOverridden,
         Quantity = Quantity,
         KgPerUnit = KgPerUnit,
         ManualAmount = ManualAmount,
@@ -619,8 +674,10 @@ public sealed class AdjustmentViewModel : ObservableModel
     {
         var viewModel = new AdjustmentViewModel(draft.Type, targets)
         {
-            Quantity = draft.Quantity,
-            KgPerUnit = draft.KgPerUnit,
+            _quantity = draft.Quantity,
+            _kgPerUnit = draft.KgPerUnit,
+            _isQuantityOverridden = draft.IsQuantityOverridden,
+            _isKgPerUnitOverridden = draft.IsKgPerUnitOverridden,
             ManualAmount = draft.ManualAmount,
             IsAmountOverridden = draft.IsAmountOverridden || (draft.Type == "Reposición" && draft.ManualAmount != 0),
             Reason = draft.Reason,
@@ -820,6 +877,11 @@ public sealed class GuideViewModel : ObservableModel
     public decimal Balance => GuideCalculator.Balance(ToDraft());
     public decimal TotalNet => GuideCalculator.TotalNet(ToDraft());
     public int TotalBirds => GuideCalculator.TotalBirds(ToDraft());
+    public decimal GeneralAverage => GuideCalculator.GeneralAverage(ToDraft());
+
+    internal WeightGroupViewModel? FindSection(Guid sectionId) =>
+        Galpones.SelectMany(galpon => galpon.MachoSections.Concat(galpon.HembraSections))
+            .FirstOrDefault(section => section.SectionId == sectionId);
 
     private void HandleSectionPriceChanged(WeightGroupViewModel section)
     {
@@ -1225,8 +1287,15 @@ public sealed class GuideViewModel : ObservableModel
     {
         foreach (var adjustment in Adjustments)
         {
-            adjustment.RefreshCalculatedAmount(this);
+            adjustment.RefreshAutomaticInputs(this);
         }
+
+        var guide = ToDraft();
+        foreach (var adjustment in Adjustments)
+            adjustment.RefreshCalculatedAmount(guide);
+
+        foreach (var section in Galpones.SelectMany(galpon => galpon.MachoSections.Concat(galpon.HembraSections)))
+            section.RefreshSaleAmount(guide);
 
         Notify(nameof(SaleTotal));
         Notify(nameof(AdjustmentTotal));

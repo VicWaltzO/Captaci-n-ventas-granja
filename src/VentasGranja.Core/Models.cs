@@ -57,6 +57,8 @@ public sealed class AdjustmentDraft
     public Guid SectionId { get; set; }
     public string SectionTitle { get; set; } = "";
     public bool IsIndividual { get; set; }
+    public bool IsQuantityOverridden { get; set; }
+    public bool IsKgPerUnitOverridden { get; set; }
     public bool IsAmountOverridden { get; set; }
     public decimal Quantity { get; set; }
     public decimal KgPerUnit { get; set; }
@@ -80,6 +82,33 @@ public static class GuideCalculator
     public static decimal SaleTotal(GuideDraft guide) => guide.Galpones.Sum(galpon =>
         Sections(galpon, "Machos").Concat(Sections(galpon, "Hembras"))
             .Sum(section => NetWeight(section) * section.PricePerKg));
+
+    public static decimal SectionSaleAmount(GuideDraft guide, Guid sectionId)
+    {
+        var section = guide.Galpones
+            .SelectMany(galpon => Sections(galpon, "Machos").Concat(Sections(galpon, "Hembras")))
+            .FirstOrDefault(item => item.SectionId == sectionId);
+        if (section is null) return 0;
+
+        var sectionSale = LotSaleAmount(section);
+        var individualDiscounts = guide.Adjustments
+            .Where(adjustment => adjustment.IsIndividual && adjustment.SectionId == sectionId)
+            .Sum(adjustment => AdjustmentAmount(guide, adjustment));
+        var guideSale = SaleTotal(guide);
+        var generalDiscounts = guide.Adjustments
+            .Where(adjustment => !adjustment.IsIndividual)
+            .Sum(adjustment => AdjustmentAmount(guide, adjustment));
+        var allocatedGeneralDiscounts = guideSale == 0 ? 0 : generalDiscounts * sectionSale / guideSale;
+
+        return sectionSale - individualDiscounts - allocatedGeneralDiscounts;
+    }
+
+    public static decimal GeneralAverage(GuideDraft guide) =>
+        guide.Galpones
+            .SelectMany(galpon => Sections(galpon, "Machos").Concat(Sections(galpon, "Hembras")))
+            .SelectMany(PromValues)
+            .DefaultIfEmpty()
+            .Average();
 
     public static decimal AdjustmentTotal(GuideDraft guide) => guide.Adjustments.Sum(adjustment =>
         AdjustmentAmount(guide, adjustment));
@@ -127,5 +156,17 @@ public static class GuideCalculator
         if (galpon.HasExplicitSections) return sections;
         if (sections.Count > 0) return sections;
         return [sex == "Machos" ? galpon.Machos : galpon.Hembras];
+    }
+
+    private static IEnumerable<decimal> PromValues(SexWeightDraft section)
+    {
+        if (section.TotalBaskets <= 0 || section.BirdsPerBasket <= 0) yield break;
+
+        var tareForFiveBaskets = section.Taras.Sum(row => row.WeightKg) * 5m / section.TotalBaskets;
+        foreach (var weighing in section.Tandas)
+        {
+            if (weighing.GrossKg <= 0) continue;
+            yield return (weighing.GrossKg - tareForFiveBaskets) / (section.BirdsPerBasket * 5m);
+        }
     }
 }
