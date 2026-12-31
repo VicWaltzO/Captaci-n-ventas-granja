@@ -66,6 +66,8 @@ public partial class MainWindow : Window
         ["MaleGlowBrush"] = ("#263B82F6", "#263B82F6"),
         ["MaleAddSectionSurfaceBrush"] = ("#E3FBF7", "#14312E"),
         ["MaleAddSectionAccentBrush"] = ("#007F73", "#3BE3C8"),
+        ["GalponAddSectionSurfaceBrush"] = ("#F5F7FA", "#EEF2F6"),
+        ["GalponAddSectionAccentBrush"] = ("#243142", "#1B2736"),
         ["FemaleHeaderBrush"] = ("#F5E7E7", "#34232D"),
         ["FemaleAccentBrush"] = ("#A94F5A", "#F17F8A"),
         ["FemaleGlowBrush"] = ("#26F43F5E", "#26F43F5E"),
@@ -101,6 +103,54 @@ public partial class MainWindow : Window
         ApplyTheme(_database.LoadDarkMode());
         Loaded += (_, _) => SizeToActiveMonitor();
         Closed += (_, _) => _viewModel.FlushSave();
+    }
+
+    private void Window_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (!_viewModel.IsGuidePage) return;
+
+        var nestedScrollViewer = e.OriginalSource is DependencyObject source
+            ? FindAncestor<ScrollViewer>(source)
+            : null;
+        if (nestedScrollViewer is not null && nestedScrollViewer != GuideContentScrollViewer)
+        {
+            var canScrollNested = e.Delta > 0
+                ? nestedScrollViewer.VerticalOffset > 0
+                : nestedScrollViewer.VerticalOffset < nestedScrollViewer.ScrollableHeight;
+            if (canScrollNested) return;
+        }
+
+        var scrollLines = Math.Max(1, SystemParameters.WheelScrollLines);
+        var offset = GuideContentScrollViewer.VerticalOffset - e.Delta / 120d * scrollLines * 24;
+        GuideContentScrollViewer.ScrollToVerticalOffset(offset);
+        e.Handled = true;
+    }
+
+    private void GuideContentScrollViewer_ScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        GalponLayoutRowViewModel? activeRow = null;
+        foreach (var row in _viewModel.GalponLayoutRows)
+        {
+            if (GalponLayoutRowsControl.ItemContainerGenerator.ContainerFromItem(row) is not FrameworkElement container)
+                continue;
+
+            try
+            {
+                var top = container.TransformToAncestor(GuideContentScrollViewer).Transform(new Point(0, 0)).Y;
+                if (top <= 0 && top + container.ActualHeight > 0)
+                {
+                    activeRow = row;
+                    break;
+                }
+            }
+            catch (InvalidOperationException)
+            {
+                continue;
+            }
+        }
+
+        StickyGalponHeader.Content = activeRow;
+        StickyGalponHeader.Visibility = activeRow is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void SizeToActiveMonitor()
@@ -520,13 +570,20 @@ public partial class MainWindow : Window
         targetTextBox.SelectAll();
     }
 
-    private static T? FindAncestor<T>(DependencyObject element) where T : DependencyObject
+    private static T? FindAncestor<T>(DependencyObject? element) where T : DependencyObject
     {
         var current = element;
         while (current is not null)
         {
             if (current is T match) return match;
-            current = VisualTreeHelper.GetParent(current);
+            try
+            {
+                current = VisualTreeHelper.GetParent(current);
+            }
+            catch (InvalidOperationException)
+            {
+                current = LogicalTreeHelper.GetParent(current);
+            }
         }
         return null;
     }

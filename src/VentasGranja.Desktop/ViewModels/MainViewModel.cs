@@ -372,6 +372,7 @@ public sealed class GalponViewModel : ObservableModel
     public ObservableCollection<WeightGroupViewModel> MachoSections { get; } = [];
     public ObservableCollection<WeightGroupViewModel> HembraSections { get; } = [];
     public IEnumerable<WeightGroupViewModel> SectionCards => MachoSections.Concat(HembraSections);
+    public bool HasAnySections => MachoSections.Count + HembraSections.Count > 0;
     public bool HasMultipleSections => MachoSections.Count + HembraSections.Count > 1;
     public event Action? SectionLayoutChanged;
     public void AddSection(string sex) => AddSection(sex, markChanged: true);
@@ -379,6 +380,7 @@ public sealed class GalponViewModel : ObservableModel
     private void RefreshSectionLayout()
     {
         Notify(nameof(SectionCards));
+        Notify(nameof(HasAnySections));
         Notify(nameof(HasMultipleSections));
         SectionLayoutChanged?.Invoke();
     }
