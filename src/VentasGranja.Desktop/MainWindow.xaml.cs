@@ -7,8 +7,12 @@ using System.Windows.Shapes;
 using System.Windows.Automation;
 using System.Windows.Interop;
 using System.Globalization;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using System.Text.Json;
+using Microsoft.Data.Sqlite;
+using Microsoft.Win32;
 using VentasGranja.Desktop.Persistence;
 using VentasGranja.Desktop.ViewModels;
 
@@ -152,6 +156,42 @@ public partial class MainWindow : Window
         UpdateNavigationState();
     }
 
+    private void ImportBackup_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Importar respaldo de Ventas Granja",
+            Filter = "Respaldo de Ventas Granja (*.db)|*.db",
+            DefaultExt = ".db",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+
+        if (dialog.ShowDialog(this) != true) return;
+
+        try
+        {
+            _viewModel.FlushSave();
+            var result = _database.ImportConfirmedGuides(dialog.FileName);
+            _viewModel.RefreshBusinessRecords();
+
+            var message = $"Se agregaron {result.ImportedCount} guías confirmadas. " +
+                $"Se omitieron {result.SkippedDuplicateCount} duplicadas. " +
+                "El borrador actual se conservó.";
+            new AlertWindow("Importación completada", message, _isDarkMode, isSuccess: true)
+            {
+                Owner = this
+            }.ShowDialog();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SqliteException or JsonException or ArgumentException)
+        {
+            new AlertWindow("No se pudo importar el respaldo", exception.Message, _isDarkMode)
+            {
+                Owner = this
+            }.ShowDialog();
+        }
+    }
+
     private void SalesPage_EditGuideRequested(ConfirmedGuideSummary guide)
     {
         if (!_viewModel.EditConfirmedGuide(guide.Id))
@@ -195,6 +235,7 @@ public partial class MainWindow : Window
         SetNavigationItem(GuideNavBackground, GuideNavIcon, GuideNavLabel, _viewModel.IsGuidePage);
         SetNavigationItem(SalesNavBackground, SalesNavIcon, SalesNavLabel, _viewModel.IsSalesPage);
         SetNavigationItem(CustomersNavBackground, CustomersNavIcon, CustomersNavLabel, _viewModel.IsCustomersPage);
+        SetNavigationItem(SettingsNavBackground, SettingsNavIcon, SettingsNavLabel, _viewModel.IsSettingsPage);
     }
 
     private void SetNavigationItem(Border background, Shape icon, TextBlock label, bool isActive)

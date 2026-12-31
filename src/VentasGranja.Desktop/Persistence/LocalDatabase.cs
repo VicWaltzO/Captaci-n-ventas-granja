@@ -8,6 +8,7 @@ namespace VentasGranja.Desktop.Persistence;
 public sealed class LocalDatabase
 {
     private readonly string _connectionString;
+    private readonly string _databasePath;
 
     public LocalDatabase()
     {
@@ -16,10 +17,10 @@ public sealed class LocalDatabase
             "VentasGranja");
         Directory.CreateDirectory(appFolder);
 
-        var databasePath = Path.Combine(appFolder, "ventas.db");
+        _databasePath = Path.Combine(appFolder, "ventas.db");
         _connectionString = new SqliteConnectionStringBuilder
         {
-            DataSource = databasePath,
+            DataSource = _databasePath,
             Mode = SqliteOpenMode.ReadWriteCreate
         }.ToString();
 
@@ -112,6 +113,98 @@ public sealed class LocalDatabase
         return command.ExecuteNonQuery() == 1;
     }
 
+    public BackupImportResult ImportConfirmedGuides(string sourcePath)
+    {
+        if (string.IsNullOrWhiteSpace(sourcePath))
+            throw new ArgumentException("Selecciona un archivo de respaldo.", nameof(sourcePath));
+
+        var fullSourcePath = Path.GetFullPath(sourcePath);
+        if (string.Equals(fullSourcePath, Path.GetFullPath(_databasePath), StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Selecciona un respaldo distinto de la base de datos que usa esta app.");
+
+        var sourceConnectionString = new SqliteConnectionStringBuilder
+        {
+            DataSource = fullSourcePath,
+            Mode = SqliteOpenMode.ReadOnly
+        }.ToString();
+
+        var importedGuides = new List<ImportedGuide>();
+        using (var sourceConnection = new SqliteConnection(sourceConnectionString))
+        {
+            sourceConnection.Open();
+            ValidateGuidesTable(sourceConnection);
+
+            using var sourceCommand = sourceConnection.CreateCommand();
+            sourceCommand.CommandText = """
+                SELECT id, guide_number, status, payload_json, updated_utc
+                FROM guides
+                WHERE status = 'confirmed';
+                """;
+
+            using var reader = sourceCommand.ExecuteReader();
+            while (reader.Read())
+            {
+                var idText = reader.GetString(0);
+                if (!Guid.TryParse(idText, out var id))
+                    throw new InvalidDataException("El respaldo contiene una guía con un identificador inválido.");
+
+                var guideNumber = reader.IsDBNull(1) ? null : reader.GetString(1);
+                var status = reader.GetString(2);
+                var payload = reader.GetString(3);
+                var updatedUtc = reader.GetString(4);
+                var guide = JsonSerializer.Deserialize<GuideDraft>(payload);
+
+                if (status != "confirmed" || guide is null || !guide.IsConfirmed || guide.Id != id)
+                    throw new InvalidDataException("El respaldo contiene una guía confirmada con datos inconsistentes.");
+
+                importedGuides.Add(new ImportedGuide(idText, guideNumber, status, payload, updatedUtc));
+            }
+        }
+
+        var importedCount = 0;
+        var skippedDuplicateCount = 0;
+        using var connection = OpenConnection();
+        using var transaction = connection.BeginTransaction();
+        foreach (var guide in importedGuides)
+        {
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = """
+                INSERT OR IGNORE INTO guides (id, guide_number, status, payload_json, updated_utc)
+                VALUES ($id, $number, $status, $payload, $updated);
+                """;
+            command.Parameters.AddWithValue("$id", guide.Id);
+            command.Parameters.AddWithValue("$number", guide.GuideNumber is null ? DBNull.Value : guide.GuideNumber);
+            command.Parameters.AddWithValue("$status", guide.Status);
+            command.Parameters.AddWithValue("$payload", guide.Payload);
+            command.Parameters.AddWithValue("$updated", guide.UpdatedUtc);
+
+            if (command.ExecuteNonQuery() == 1) importedCount++;
+            else skippedDuplicateCount++;
+        }
+
+        transaction.Commit();
+        return new BackupImportResult(importedCount, skippedDuplicateCount);
+    }
+
+    private static void ValidateGuidesTable(SqliteConnection connection)
+    {
+        using var tableCommand = connection.CreateCommand();
+        tableCommand.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'guides';";
+        if (Convert.ToInt32(tableCommand.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture) != 1)
+            throw new InvalidDataException("El archivo no contiene una base de datos de Ventas Granja.");
+
+        var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using var columnCommand = connection.CreateCommand();
+        columnCommand.CommandText = "PRAGMA table_info(guides);";
+        using var reader = columnCommand.ExecuteReader();
+        while (reader.Read()) columns.Add(reader.GetString(1));
+
+        var requiredColumns = new[] { "id", "guide_number", "status", "payload_json", "updated_utc" };
+        if (requiredColumns.Any(column => !columns.Contains(column)))
+            throw new InvalidDataException("El respaldo usa una estructura incompatible con esta versión de Ventas Granja.");
+    }
+
     public void SaveDraft(GuideDraft guide)
     {
         using var connection = OpenConnection();
@@ -144,4 +237,8 @@ public sealed class LocalDatabase
         connection.Open();
         return connection;
     }
+
+    private sealed record ImportedGuide(string Id, string? GuideNumber, string Status, string Payload, string UpdatedUtc);
 }
+
+public sealed record BackupImportResult(int ImportedCount, int SkippedDuplicateCount);

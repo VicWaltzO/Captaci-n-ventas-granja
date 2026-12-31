@@ -52,7 +52,7 @@
         <Button x:Name="SalesNavButton" Tag="Sales" Click="NavigateSection_Click" Style="{StaticResource SidebarNavButton}" Margin="0,0,0,10"><StackPanel><Border x:Name="SalesNavBackground" Width="38" Height="34" CornerRadius="11" Background="Transparent" HorizontalAlignment="Center"><Path x:Name="SalesNavIcon" Data="M4,19 V14 M9,19 V10 M14,19 V6 M19,19 V3 M3,20 H21" Stroke="{DynamicResource SidebarIconBrush}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="18" Height="18" Stretch="Uniform"/></Border><TextBlock x:Name="SalesNavLabel" Text="Ventas" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="10" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel></Button>
         <Button x:Name="CustomersNavButton" Tag="Customers" Click="NavigateSection_Click" Style="{StaticResource SidebarNavButton}" Margin="0,0,0,10"><StackPanel><Border x:Name="CustomersNavBackground" Width="38" Height="34" CornerRadius="11" Background="Transparent" HorizontalAlignment="Center"><Path x:Name="CustomersNavIcon" Data="M12,12 A3.3,3.3 0 1 0 12,5.4 A3.3,3.3 0 1 0 12,12 M5,20 C5.8,16.5 8.2,15 12,15 C15.8,15 18.2,16.5 19,20 Z" Stroke="{DynamicResource SidebarIconBrush}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Fill="Transparent" Width="18" Height="18" Stretch="Uniform"/></Border><TextBlock x:Name="CustomersNavLabel" Text="Clientes" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="10" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel></Button>
         <Button x:Name="CloudNavButton" Style="{StaticResource SidebarNavButton}" Margin="0,0,0,10" ToolTip="Nube"><StackPanel><Border Width="38" Height="34" CornerRadius="11" Background="Transparent" HorizontalAlignment="Center"><Path Data="M3,7 H21 V20 H3 Z M3,7 L5,4 H19 L21,7 M8,11 H16 M8,14 H16 M8,17 H13" Stroke="{DynamicResource SidebarIconBrush}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Fill="Transparent" Width="18" Height="18" Stretch="Uniform"/></Border><TextBlock Text="Nube" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="10" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel></Button>
-        <Button x:Name="SettingsNavButton" Style="{StaticResource SidebarNavButton}" ToolTip="Ajustes"><StackPanel><Border Width="38" Height="34" CornerRadius="11" Background="Transparent" HorizontalAlignment="Center"><Path Data="M12,3 A9,9 0 1 0 12,21 A9,9 0 1 0 12,3 M12,7 V12 L15,14" Stroke="{DynamicResource SidebarIconBrush}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Fill="Transparent" Width="18" Height="18" Stretch="Uniform"/></Border><TextBlock Text="Ajustes" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="10" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel></Button>
+        <Button x:Name="SettingsNavButton" Tag="Settings" Click="NavigateSection_Click" Style="{StaticResource SidebarNavButton}" ToolTip="Ajustes"><StackPanel><Border x:Name="SettingsNavBackground" Width="38" Height="34" CornerRadius="11" Background="Transparent" HorizontalAlignment="Center"><Path x:Name="SettingsNavIcon" Data="M12,3 A9,9 0 1 0 12,21 A9,9 0 1 0 12,3 M12,7 V12 L15,14" Stroke="{DynamicResource SidebarIconBrush}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Fill="Transparent" Width="18" Height="18" Stretch="Uniform"/></Border><TextBlock x:Name="SettingsNavLabel" Text="Ajustes" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="10" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel></Button>
       </StackPanel>
     </StackPanel></Border>
     <Grid Grid.Column="1" Margin="25,21,25,25" Visibility="{Binding IsGuidePage, Converter={StaticResource BooleanToVisibilityConverter}}"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="330"/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
@@ -68,5 +68,21 @@
     </Grid>
     <views:SalesPage x:Name="SalesPageView" Grid.Column="1" Visibility="{Binding IsSalesPage, Converter={StaticResource BooleanToVisibilityConverter}}"/>
     <views:CustomersPage Grid.Column="1" Visibility="{Binding IsCustomersPage, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+    <Grid Grid.Column="1" Margin="25,21,25,25" Visibility="{Binding IsSettingsPage, Converter={StaticResource BooleanToVisibilityConverter}}">
+      <StackPanel MaxWidth="760" HorizontalAlignment="Left">
+        <TextBlock Text="Ajustes" FontSize="27" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
+        <TextBlock Text="Administra los datos guardados en esta PC." Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,6,0,0"/>
+        <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="18" Margin="0,24,0,0">
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <StackPanel VerticalAlignment="Center" Margin="0,0,24,0">
+              <TextBlock Text="Importar respaldo" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
+              <TextBlock Text="Agrega guías confirmadas desde un archivo .db. Conserva los registros actuales, omite las guías duplicadas y mantiene el borrador en curso." TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,7,0,0"/>
+            </StackPanel>
+            <Button Grid.Column="1" Content="Importar archivo .db" Style="{StaticResource QuietButton}" Click="ImportBackup_Click" VerticalAlignment="Center"/>
+          </Grid>
+        </Border>
+      </StackPanel>
+    </Grid>
   </Grid>
 </Window>

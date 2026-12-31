@@ -657,11 +657,13 @@ public sealed class GuideViewModel : ObservableModel
             Notify(nameof(IsGuidePage));
             Notify(nameof(IsSalesPage));
             Notify(nameof(IsCustomersPage));
+            Notify(nameof(IsSettingsPage));
         }
     }
     public bool IsGuidePage => CurrentPage == "Guide";
     public bool IsSalesPage => CurrentPage == "Sales";
     public bool IsCustomersPage => CurrentPage == "Customers";
+    public bool IsSettingsPage => CurrentPage == "Settings";
     public string SalesSearchText
     {
         get => _salesSearchText;
@@ -972,7 +974,7 @@ public sealed class GuideViewModel : ObservableModel
 
     public void NavigateTo(string page)
     {
-        if (page is "Guide" or "Sales" or "Customers") CurrentPage = page;
+        if (page is "Guide" or "Sales" or "Customers" or "Settings") CurrentPage = page;
     }
 
     public void RefreshBusinessRecords()
