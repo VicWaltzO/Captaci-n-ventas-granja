@@ -334,9 +334,17 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
-    private void CustomerSuggestionList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void CustomerSuggestionsButton_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is ListBox { SelectedItem: string customerName })
+        _viewModel.CustomerNameSuggestions.Clear();
+        foreach (var customerName in _viewModel.CustomerNames)
+            _viewModel.CustomerNameSuggestions.Add(customerName);
+        _viewModel.IsCustomerSuggestionOpen = _viewModel.CustomerNameSuggestions.Count > 0;
+    }
+
+    private void CustomerSuggestion_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: string customerName })
             ApplyCustomerSuggestion(customerName);
     }
 
