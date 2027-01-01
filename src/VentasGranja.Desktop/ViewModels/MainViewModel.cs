@@ -169,6 +169,7 @@ public sealed class WeightGroupViewModel : ObservableModel
         Sex = sex;
         SectionTitle = sectionNumber == 1 ? sex : $"{sex} {sectionNumber}";
         _pricePerKg = pricePerKg;
+        PaymentGroup = new PaymentGroupViewModel(PaymentViewModel.AvailableMethods, this);
         SectionDiscounts.CollectionChanged += (_, _) =>
         {
             Notify(nameof(HasBucheDiscount));
@@ -191,7 +192,8 @@ public sealed class WeightGroupViewModel : ObservableModel
     public ObservableCollection<GrossBatchViewModel> Tandas { get; } = [];
     public ObservableCollection<WeighingRowViewModel> Weighings { get; } = [];
     public ObservableCollection<AdjustmentViewModel> SectionDiscounts { get; } = [];
-    public ObservableCollection<PaymentViewModel> SectionPayments { get; } = [];
+    public PaymentGroupViewModel PaymentGroup { get; }
+    public ObservableCollection<PaymentViewModel> SectionPayments => PaymentGroup.Entries;
     public bool HasBucheDiscount => SectionDiscounts.Any(item => item.Type == "Buche");
     public bool HasRepositionDiscount => SectionDiscounts.Any(item => item.Type == "Reposición");
     public bool HasCargoDiscount => SectionDiscounts.Any(item => item.Type == "Cargo");
@@ -847,8 +849,31 @@ public sealed class PaymentMethodOption : ObservableModel
     public bool IsChecked { get => _isChecked; set => Set(ref _isChecked, value); }
 }
 
+public sealed class PaymentGroupViewModel : ObservableModel
+{
+    public PaymentGroupViewModel(IEnumerable<string> methods, WeightGroupViewModel? section)
+    {
+        Section = section;
+        MethodOptions = new ObservableCollection<PaymentMethodOption>(methods.Select(method => new PaymentMethodOption(method, false)));
+    }
+
+    public WeightGroupViewModel? Section { get; }
+    public ObservableCollection<PaymentMethodOption> MethodOptions { get; }
+    public ObservableCollection<PaymentViewModel> Entries { get; } = [];
+    public string ScopeLabel => Section is null ? "General" : $"{Section.GalponCode} · {Section.SectionTitle}";
+
+    public void RefreshMethodOptions()
+    {
+        foreach (var option in MethodOptions)
+            option.IsChecked = Entries.Any(payment => payment.Method == option.Method);
+        Notify(nameof(Entries));
+    }
+}
+
 public sealed class PaymentViewModel : ObservableModel
 {
+    public static string[] AvailableMethods { get; } = ["Efectivo", "Yape", "BCP", "NC", "Huevos", "Otro"];
+
     private string _method = "Efectivo";
     private decimal _amount;
     private string _amountInput = "";
@@ -857,15 +882,13 @@ public sealed class PaymentViewModel : ObservableModel
     private bool _isIndividual;
     private Guid _sectionId;
 
-    public PaymentViewModel(IEnumerable<string>? methods = null)
+    public PaymentViewModel(string method = "Efectivo", WeightGroupViewModel? section = null)
     {
-        MethodOptions = new ObservableCollection<PaymentMethodOption>((methods ?? ["Efectivo", "Yape", "BCP NC", "BCP Huevos", "Caja Ica"])
-            .Select(method => new PaymentMethodOption(method, method == _method)));
-        AmountInput = "";
+        _method = method;
+        SetScope(section);
     }
 
-    public ObservableCollection<PaymentMethodOption> MethodOptions { get; }
-    public string Method { get => _method; private set { if (Set(ref _method, value)) RefreshMethodOptions(); } }
+    public string Method => _method;
     public decimal Amount { get => _amount; private set => Set(ref _amount, value); }
     public string AmountInput
     {
@@ -890,27 +913,12 @@ public sealed class PaymentViewModel : ObservableModel
     public Guid SectionId { get => _sectionId; private set => Set(ref _sectionId, value); }
     public string ScopeLabel => IsIndividual ? $"{Galpon} · {Sex}" : "General";
 
-    public void SelectMethod(string method)
-    {
-        if (MethodOptions.All(option => option.Method != method)) return;
-        Method = method;
-        RefreshMethodOptions();
-        RaiseChanged();
-    }
-
     public void SetScope(WeightGroupViewModel? section)
     {
         IsIndividual = section is not null;
         SectionId = section?.SectionId ?? Guid.Empty;
         Galpon = section?.GalponCode ?? "";
         Sex = section?.SectionTitle ?? "";
-    }
-
-    public void RefreshMethodOptions()
-    {
-        foreach (var option in MethodOptions)
-            option.IsChecked = option.Method == Method;
-        Notify(nameof(MethodOptions));
     }
 
     public PaymentDraft ToDraft() => new()
@@ -926,9 +934,18 @@ public sealed class PaymentViewModel : ObservableModel
 
     public static PaymentViewModel FromDraft(PaymentDraft draft, IEnumerable<string> methods)
     {
-        var payment = new PaymentViewModel(methods)
+        var availableMethods = methods.ToList();
+        var normalizedMethod = draft.Method switch
         {
-            _method = draft.Method,
+            "BCP NC" => "NC",
+            "BCP Huevos" => "Huevos",
+            "Caja Ica" => "Otro",
+            _ => draft.Method
+        };
+        if (!availableMethods.Contains(normalizedMethod, StringComparer.Ordinal)) normalizedMethod = availableMethods.FirstOrDefault() ?? "Efectivo";
+        var payment = new PaymentViewModel(normalizedMethod)
+        {
+            _method = normalizedMethod,
             _amount = draft.Amount,
             _amountInput = draft.AmountExpression,
             _galpon = draft.Galpon,
@@ -946,7 +963,6 @@ public sealed class PaymentViewModel : ObservableModel
             payment._isAmountExpressionValid = false;
             payment._amountError = "Revisa la expresión. Ejemplo: =500+500+500";
         }
-        payment.RefreshMethodOptions();
         return payment;
     }
 }
@@ -1122,7 +1138,7 @@ public sealed class GuideViewModel : ObservableModel
 
             foreach (var payment in savedDraft.Payments)
             {
-                AddPayment(PaymentViewModel.FromDraft(payment, PaymentMethods), save: false);
+                AddPaymentEntry(PaymentViewModel.FromDraft(payment, PaymentMethods), save: false);
             }
         }
 
@@ -1136,7 +1152,7 @@ public sealed class GuideViewModel : ObservableModel
     public ObservableCollection<AdjustmentViewModel> GeneralAdjustments { get; } = [];
     public ObservableCollection<DiscountTargetOption> DiscountTargets { get; } = [];
     public ObservableCollection<PaymentViewModel> Payments { get; } = [];
-    public ObservableCollection<PaymentViewModel> GeneralPayments { get; } = [];
+    public PaymentGroupViewModel GeneralPaymentGroup { get; } = new(PaymentViewModel.AvailableMethods, null);
     public ObservableCollection<ConfirmedGuideSummary> ConfirmedGuides { get; } = [];
     public ObservableCollection<ConfirmedGuideSummary> FilteredGuides { get; } = [];
     public ObservableCollection<CustomerSummary> CustomerSummaries { get; } = [];
@@ -1204,7 +1220,7 @@ public sealed class GuideViewModel : ObservableModel
         "Marcelino Yapuchura", "María García", "Miguel Ríos", "Nicolás Castro", "Ober",
         "Orlando García", "Robert Carbajal", "Romell", "Aldo", "Granjas Amazónicas"
     ];
-    public string[] PaymentMethods { get; } = ["Efectivo", "Yape", "BCP NC", "BCP Huevos", "Caja Ica"];
+    public string[] PaymentMethods => PaymentViewModel.AvailableMethods;
     public string[] Sexes { get; } = ["Machos", "Hembras", "Mixto"];
     public string GuideNumber { get => _guideNumber == "0" ? "" : _guideNumber; set { if (Set(ref _guideNumber, value)) MarkDirty(); } }
     public string CustomerName
@@ -1455,43 +1471,61 @@ public sealed class GuideViewModel : ObservableModel
             section.SectionDiscounts.Remove(adjustment);
     }
 
-    public void AddPayment(WeightGroupViewModel? section = null)
+    public void SetPaymentMethod(PaymentGroupViewModel group, string method, bool isChecked)
     {
-        var payment = new PaymentViewModel(PaymentMethods);
-        payment.SetScope(IsIndividualPaymentMode ? section : null);
-        AddPayment(payment, save: true);
+        if (!PaymentMethods.Contains(method, StringComparer.Ordinal)) return;
+        var current = group.Entries.FirstOrDefault(payment => payment.Method == method);
+        if (isChecked && current is null)
+        {
+            AddPaymentEntry(new PaymentViewModel(method, group.Section), save: true);
+            return;
+        }
+        if (!isChecked && current is not null)
+        {
+            RemovePaymentCollections(current);
+            MarkDirty();
+        }
+        group.RefreshMethodOptions();
     }
 
-    private void AddPayment(PaymentViewModel payment, bool save)
+    private void AddPaymentEntry(PaymentViewModel payment, bool save)
     {
-        payment.Changed += (_, _) => MarkDirty();
-        Payments.Add(payment);
+        PaymentGroupViewModel? group;
         if (payment.IsIndividual)
         {
             var section = FindSection(payment.SectionId);
-            if (section is not null)
-            {
-                payment.SetScope(section);
-                section.SectionPayments.Add(payment);
-            }
+            if (section is null) return;
+            payment.SetScope(section);
+            group = section.PaymentGroup;
         }
         else
-            GeneralPayments.Add(payment);
-        if (save) MarkDirty();
-    }
+        {
+            payment.SetScope(null);
+            group = GeneralPaymentGroup;
+        }
 
-    public void RemovePayment(PaymentViewModel payment)
-    {
-        if (!Payments.Contains(payment)) return;
-        RemovePaymentCollections(payment);
-        MarkDirty();
+        var duplicate = group.Entries.FirstOrDefault(entry => entry.Method == payment.Method);
+        if (duplicate is not null)
+        {
+            duplicate.AmountInput = (duplicate.Amount + payment.Amount).ToString("0.00", CultureInfo.InvariantCulture);
+            group.RefreshMethodOptions();
+            if (save) MarkDirty();
+            return;
+        }
+
+        payment.Changed += (_, _) => MarkDirty();
+        Payments.Add(payment);
+        group.Entries.Add(payment);
+        group.RefreshMethodOptions();
+        if (save) MarkDirty();
     }
 
     private void RemovePaymentCollections(PaymentViewModel payment)
     {
         Payments.Remove(payment);
-        GeneralPayments.Remove(payment);
-        FindSection(payment.SectionId)?.SectionPayments.Remove(payment);
+        var group = payment.IsIndividual ? FindSection(payment.SectionId)?.PaymentGroup : GeneralPaymentGroup;
+        group?.Entries.Remove(payment);
+        group?.RefreshMethodOptions();
     }
 
     public bool Confirm()
@@ -1544,7 +1578,8 @@ public sealed class GuideViewModel : ObservableModel
         Adjustments.Clear();
         GeneralAdjustments.Clear();
         Payments.Clear();
-        GeneralPayments.Clear();
+        GeneralPaymentGroup.Entries.Clear();
+        GeneralPaymentGroup.RefreshMethodOptions();
         Galpones.Clear();
         DiscountTargets.Clear();
 
@@ -1565,7 +1600,7 @@ public sealed class GuideViewModel : ObservableModel
         }
 
         foreach (var payment in guide.Payments)
-            AddPayment(PaymentViewModel.FromDraft(payment, PaymentMethods), save: false);
+            AddPaymentEntry(PaymentViewModel.FromDraft(payment, PaymentMethods), save: false);
 
         Notify(nameof(GuideNumber));
         Notify(nameof(CustomerName));
@@ -1614,7 +1649,8 @@ public sealed class GuideViewModel : ObservableModel
         Adjustments.Clear();
         GeneralAdjustments.Clear();
         Payments.Clear();
-        GeneralPayments.Clear();
+        GeneralPaymentGroup.Entries.Clear();
+        GeneralPaymentGroup.RefreshMethodOptions();
         Galpones.Clear();
         DiscountTargets.Clear();
 

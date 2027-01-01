@@ -78,6 +78,13 @@ public partial class MainWindow : Window
         ["MixtoGlowBrush"] = ("#397045A0", "#3AC59AEF"),
         ["MixtoAddSectionSurfaceBrush"] = ("#F0EAF7", "#30263A"),
         ["MixtoAddSectionAccentBrush"] = ("#7045A0", "#C59AEF"),
+        ["PaymentCheckBoxBrush"] = ("#777E83", "#B7BCC0"),
+        ["PaymentCashBrush"] = ("#556B2F", "#A3B572"),
+        ["PaymentYapeBrush"] = ("#7641A8", "#BC89E7"),
+        ["PaymentBcpBrush"] = ("#2266B2", "#7EB5F1"),
+        ["PaymentNcBrush"] = ("#8B6BB1", "#C0A3DE"),
+        ["PaymentEggsBrush"] = ("#A96809", "#F0B44D"),
+        ["PaymentOtherBrush"] = ("#4B5158", "#E6E6E6"),
         ["QuietButtonBrush"] = ("#F7F7F7", "#262626"),
         ["QuietButtonTextBrush"] = ("#454545", "#D5D5D5"),
         ["QuietButtonBorderBrush"] = ("#DADADA", "#3A3A3A"),
@@ -546,23 +553,14 @@ public partial class MainWindow : Window
     private void MovePaymentMode_Click(object sender, RoutedEventArgs e) =>
         _viewModel.IsIndividualPaymentMode = !_viewModel.IsIndividualPaymentMode;
 
-    private void AddPayment_Click(object sender, RoutedEventArgs e) =>
-        _viewModel.AddPayment((sender as Button)?.DataContext as WeightGroupViewModel);
-
-    private void RemovePayment_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is Button { DataContext: PaymentViewModel payment }) _viewModel.RemovePayment(payment);
-    }
-
     private void PaymentMethodToggle_Changed(object sender, RoutedEventArgs e)
     {
         if (sender is not CheckBox checkBox ||
             checkBox.DataContext is not PaymentMethodOption option ||
-            FindAncestor<ItemsControl>(checkBox)?.DataContext is not PaymentViewModel payment)
+            FindAncestor<ItemsControl>(checkBox)?.DataContext is not PaymentGroupViewModel group)
             return;
 
-        if (checkBox.IsChecked == true) payment.SelectMethod(option.Method);
-        else if (option.Method == payment.Method) payment.RefreshMethodOptions();
+        _viewModel.SetPaymentMethod(group, option.Method, checkBox.IsChecked == true);
     }
 
     private void AddWeighingRow_Click(object sender, RoutedEventArgs e)
