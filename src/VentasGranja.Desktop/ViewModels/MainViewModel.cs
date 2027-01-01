@@ -172,6 +172,7 @@ public sealed class WeightGroupViewModel : ObservableModel
         {
             Notify(nameof(HasBucheDiscount));
             Notify(nameof(HasRepositionDiscount));
+            RefreshSectionDiscountPresentation();
         };
         Taras.CollectionChanged += (_, _) => { if (!_isEnsuringRows && !_isLoadingRows) Refresh(); };
         Tandas.CollectionChanged += (_, _) => { if (!_isEnsuringRows && !_isLoadingRows) Refresh(); };
@@ -366,6 +367,13 @@ public sealed class WeightGroupViewModel : ObservableModel
         Notify(nameof(TotalBaskets));
         foreach (var row in Weighings) row.Refresh();
         RaiseChanged();
+    }
+
+    private void RefreshSectionDiscountPresentation()
+    {
+        for (var index = 0; index < SectionDiscounts.Count; index++)
+            SectionDiscounts[index].ShowSectionDividerBefore =
+                SectionDiscounts.Count == 2 && HasBucheDiscount && HasRepositionDiscount && index == 1;
     }
 
     public void Load(SexWeightDraft draft)
@@ -614,6 +622,7 @@ public sealed class AdjustmentViewModel : ObservableModel
     private string _reason = "";
     private bool _isIndividual;
     private bool _isAmountOverridden;
+    private bool _showSectionDividerBefore;
     private Guid _selectedSectionId;
 
     public AdjustmentViewModel(string type, ObservableCollection<DiscountTargetOption> availableTargets)
@@ -645,6 +654,16 @@ public sealed class AdjustmentViewModel : ObservableModel
         ? AvailableTargets.FirstOrDefault(option => option.SectionId == SelectedSectionId)?.Label ?? "Sección individual"
         : "General";
     public string ScopeActionText => IsIndividual ? "Cambiar a general" : "Cambiar a individual";
+    public bool ShowSectionDividerBefore
+    {
+        get => _showSectionDividerBefore;
+        internal set
+        {
+            if (_showSectionDividerBefore == value) return;
+            _showSectionDividerBefore = value;
+            Notify();
+        }
+    }
     public decimal Quantity
     {
         get => _quantity;

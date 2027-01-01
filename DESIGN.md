@@ -43,8 +43,8 @@ El color identifica estado, sección activa o acción. Las superficies permanece
 - Separadores horizontales para estructurar listados y secciones.
 - Las tablas priorizan alineación de encabezados y valores; los valores numéricos usan numerales tabulares.
 - En cada tarjeta, Jabas y Aves/jaba llevan el nombre sobre el campo y el campo comienza alineado con su etiqueta; Total aves queda alineado al extremo derecho. Los encabezados de tabla usan `Tara`, `Bruto` y `Prom` sin unidades; el promedio general conserva `kg/ave`.
-- El título de cada tarjeta de sexo se centra en el ancho de la tarjeta y el control de eliminar conserva su lugar a la derecha.
-- En modo de descuentos independientes, Precio/kg va sobre su campo; las casillas de Buche y Reposición se apilan a su derecha, sin caja exterior, y reflejan si el descuento está activo.
+- El título de cada tarjeta de sexo muestra solo el sexo y su ordinal, centrado en la tarjeta; el control de eliminar conserva su lugar a la derecha.
+- En modo de descuentos independientes, Precio/kg va sobre su campo; las casillas de Buche y Reposición se apilan a su derecha, sin caja exterior, y reflejan si el descuento está activo. Sus detalles quedan sin marco externo, Total se alinea al extremo derecho, y una línea tenue separa ambas entradas cuando coexisten. Estas entradas se quitan desde su casilla, sin tacho.
 - Una guía nueva empieza con los selectores de galpón y sin tarjetas de sexo. Las secciones aparecen cuando el operador pulsa `+ Macho` o `+ Hembra`; los datos existentes de guías antiguas se conservan al cargarlas.
 - Machos usa un acento azul cian; Hembras conserva el coral.
 - Las filas activas y enfocadas se distinguen con el estado de selección o foco, sin aumentar el peso de todos los bordes.
