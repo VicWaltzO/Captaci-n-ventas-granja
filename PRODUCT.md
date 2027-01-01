@@ -40,7 +40,7 @@ The guide number is supplied by paper and must be unique. Tara is usually captur
 
 ## Brand Commitments
 
-The user selected “Mesa clara” and supplied a practical Excel reference. Use an Apple-inspired visual language that feels modern, intuitive, and very professional: restrained neutral surfaces, precise typography, generous spacing, clear states, and a persistent live summary. Show male and female weight tables in parallel with distinct blue and coral accents, support up to 100 rows per sex, and let the operator add Buche and Reposición sections independently or together. Exact tokens and components remain open for the design system.
+The current visual direction, selected by the user, takes ARKE's compact dark treatment while preserving the existing navigation and guide workflow. Use charcoal surfaces, compact rows, thin separators, readable text and purposeful color in route icons and Macho/Hembra states. Keep Plus Jakarta Sans and tabular numerals. Remove the repeated dashboard-card treatment and decorative gradients; keep the live guide summary fixed and all guide, sales, customer, and settings behaviors intact. The earlier “Mesa clara” direction is superseded for the app redesign.
 
 ## Evidence on Hand
 

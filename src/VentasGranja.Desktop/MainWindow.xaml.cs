@@ -49,41 +49,46 @@ public partial class MainWindow : Window
 
     private static readonly Dictionary<string, (string Light, string Dark)> ThemePalette = new()
     {
-        ["AppBackgroundBrush"] = ("#F5F6F8", "#0B0F17"),
-        ["SidebarBrush"] = ("#FFFFFF", "#10161F"),
-        ["SurfaceBrush"] = ("#FFFFFF", "#131A26"),
-        ["InputBrush"] = ("#FFFFFF", "#1C2536"),
-        ["FocusedInputBrush"] = ("#FFFFFF", "#1C2536"),
-        ["AlternateSurfaceBrush"] = ("#F7FAFC", "#171F2D"),
-        ["BorderBrush"] = ("#E1E5E9", "#263248"),
-        ["PrimaryTextBrush"] = ("#202630", "#EDF2F7"),
-        ["SecondaryTextBrush"] = ("#5E6A75", "#A8B3C3"),
-        ["MutedTextBrush"] = ("#68737E", "#92A0AF"),
-        ["FieldFocusBrush"] = ("#2E6EAC", "#62738D"),
-        ["CellFocusBrush"] = ("#3B82F6", "#3B82F6"),
-        ["MaleHeaderBrush"] = ("#E3FBF7", "#14312E"),
-        ["MaleAccentBrush"] = ("#007F73", "#3BE3C8"),
-        ["MaleGlowBrush"] = ("#263B82F6", "#263B82F6"),
-        ["MaleAddSectionSurfaceBrush"] = ("#E3FBF7", "#14312E"),
-        ["MaleAddSectionAccentBrush"] = ("#007F73", "#3BE3C8"),
-        ["GalponAddSectionSurfaceBrush"] = ("#F5F7FA", "#EEF2F6"),
-        ["GalponAddSectionAccentBrush"] = ("#243142", "#1B2736"),
-        ["FemaleHeaderBrush"] = ("#F5E7E7", "#34232D"),
-        ["FemaleAccentBrush"] = ("#A94F5A", "#F17F8A"),
-        ["FemaleGlowBrush"] = ("#26F43F5E", "#26F43F5E"),
-        ["FemaleAddSectionSurfaceBrush"] = ("#FFF0EC", "#3B2329"),
-        ["FemaleAddSectionAccentBrush"] = ("#C94E57", "#FF817B"),
-        ["QuietButtonBrush"] = ("#F4F8FC", "#171F2D"),
-        ["QuietButtonTextBrush"] = ("#2E6799", "#A5B6D1"),
-        ["QuietButtonBorderBrush"] = ("#D3E0EB", "#263248"),
-        ["SummaryAccentBrush"] = ("#2D6597", "#A9BCE0"),
-        ["BalanceBrush"] = ("#214F81", "#E5ECF5"),
-        ["PrimaryActionBrush"] = ("#286CA6", "#10B981"),
-        ["ConfirmTextBrush"] = ("#FFFFFF", "#052E16"),
-        ["SyncBadgeBrush"] = ("#FFFFF3DB", "#1FF59E0B"),
-        ["SyncTextBrush"] = ("#8A5A00", "#FBBF24"),
-        ["SelectedRowBrush"] = ("#E3EFFB", "#1C2536"),
-        ["SidebarIconBrush"] = ("#8B9BB4", "#8B9BB4")
+        ["AppBackgroundBrush"] = ("#F3F3F3", "#151515"),
+        ["SidebarBrush"] = ("#FAFAFA", "#1B1B1B"),
+        ["SurfaceBrush"] = ("#FFFFFF", "#202020"),
+        ["InputBrush"] = ("#FAFAFA", "#292929"),
+        ["FocusedInputBrush"] = ("#FFFFFF", "#303030"),
+        ["AlternateSurfaceBrush"] = ("#F5F5F5", "#272727"),
+        ["BorderBrush"] = ("#DADADA", "#383838"),
+        ["PrimaryTextBrush"] = ("#242424", "#E5E5E5"),
+        ["SecondaryTextBrush"] = ("#626262", "#B4B4B4"),
+        ["MutedTextBrush"] = ("#767676", "#8C8C8C"),
+        ["FieldFocusBrush"] = ("#368B79", "#4BB69B"),
+        ["CellFocusBrush"] = ("#278C78", "#40B99B"),
+        ["MaleHeaderBrush"] = ("#EAF4F0", "#24322E"),
+        ["MaleAccentBrush"] = ("#0C8067", "#50C9A5"),
+        ["MaleGlowBrush"] = ("#2C6F5D", "#3C8D76"),
+        ["MaleAddSectionSurfaceBrush"] = ("#EAF4F0", "#24322E"),
+        ["MaleAddSectionAccentBrush"] = ("#0C8067", "#50C9A5"),
+        ["GalponAddSectionSurfaceBrush"] = ("#F1F1F1", "#ECECEC"),
+        ["GalponAddSectionAccentBrush"] = ("#252525", "#252525"),
+        ["FemaleHeaderBrush"] = ("#F6ECEB", "#332725"),
+        ["FemaleAccentBrush"] = ("#B54D4B", "#E88A7D"),
+        ["FemaleGlowBrush"] = ("#9D5750", "#A8655C"),
+        ["FemaleAddSectionSurfaceBrush"] = ("#F6ECEB", "#332725"),
+        ["FemaleAddSectionAccentBrush"] = ("#B54D4B", "#E88A7D"),
+        ["QuietButtonBrush"] = ("#F7F7F7", "#262626"),
+        ["QuietButtonTextBrush"] = ("#454545", "#D5D5D5"),
+        ["QuietButtonBorderBrush"] = ("#DADADA", "#3A3A3A"),
+        ["SummaryBrush"] = ("#F2F2F2", "#252525"),
+        ["SummaryAccentBrush"] = ("#5C6664", "#B8B8B8"),
+        ["BalanceBrush"] = ("#222A28", "#EAEAEA"),
+        ["PrimaryActionBrush"] = ("#148261", "#25A880"),
+        ["ConfirmTextBrush"] = ("#FFFFFF", "#08251B"),
+        ["SyncBadgeBrush"] = ("#FFF5DE", "#2B2519"),
+        ["SyncTextBrush"] = ("#815B10", "#E7B751"),
+        ["SelectedRowBrush"] = ("#E8F1EE", "#303936"),
+        ["SidebarIconBrush"] = ("#797979", "#969696"),
+        ["GuideNavAccentBrush"] = ("#0C8067", "#50C9A5"),
+        ["SalesNavAccentBrush"] = ("#38689A", "#7EA9D8"),
+        ["CustomersNavAccentBrush"] = ("#72568D", "#B093D0"),
+        ["SettingsNavAccentBrush"] = ("#8A6A36", "#D9B25F")
     };
 
     private readonly GuideViewModel _viewModel;
@@ -187,10 +192,6 @@ public partial class MainWindow : Window
             Resources[key] = new SolidColorBrush(color);
         }
 
-        var summaryStart = (Color)ColorConverter.ConvertFromString(isDarkMode ? "#172235" : "#F0F4F7")!;
-        var summaryEnd = (Color)ColorConverter.ConvertFromString(isDarkMode ? "#131A26" : "#E5ECF2")!;
-        Resources["SummaryBrush"] = new LinearGradientBrush(summaryStart, summaryEnd, new Point(0, 0), new Point(1, 1));
-
         _isDarkMode = isDarkMode;
         DarkThemeIcon.Visibility = isDarkMode ? Visibility.Collapsed : Visibility.Visible;
         LightThemeIcon.Visibility = isDarkMode ? Visibility.Visible : Visibility.Collapsed;
@@ -292,16 +293,16 @@ public partial class MainWindow : Window
 
     private void UpdateNavigationState()
     {
-        SetNavigationItem(GuideNavBackground, GuideNavIcon, GuideNavLabel, _viewModel.IsGuidePage);
-        SetNavigationItem(SalesNavBackground, SalesNavIcon, SalesNavLabel, _viewModel.IsSalesPage);
-        SetNavigationItem(CustomersNavBackground, CustomersNavIcon, CustomersNavLabel, _viewModel.IsCustomersPage);
-        SetNavigationItem(SettingsNavBackground, SettingsNavIcon, SettingsNavLabel, _viewModel.IsSettingsPage);
+        SetNavigationItem(GuideNavBackground, GuideNavIcon, GuideNavLabel, _viewModel.IsGuidePage, "GuideNavAccentBrush");
+        SetNavigationItem(SalesNavBackground, SalesNavIcon, SalesNavLabel, _viewModel.IsSalesPage, "SalesNavAccentBrush");
+        SetNavigationItem(CustomersNavBackground, CustomersNavIcon, CustomersNavLabel, _viewModel.IsCustomersPage, "CustomersNavAccentBrush");
+        SetNavigationItem(SettingsNavBackground, SettingsNavIcon, SettingsNavLabel, _viewModel.IsSettingsPage, "SettingsNavAccentBrush");
     }
 
-    private void SetNavigationItem(Border background, Shape icon, TextBlock label, bool isActive)
+    private void SetNavigationItem(Border background, Shape icon, TextBlock label, bool isActive, string accentBrushKey)
     {
         background.Background = isActive ? (Brush)Resources["SelectedRowBrush"] : Brushes.Transparent;
-        var foreground = (Brush)Resources[isActive ? "MaleAccentBrush" : "SidebarIconBrush"];
+        var foreground = (Brush)Resources[isActive ? accentBrushKey : "SidebarIconBrush"];
         icon.Stroke = foreground;
         label.Foreground = foreground;
         label.FontWeight = isActive ? FontWeights.SemiBold : FontWeights.Normal;

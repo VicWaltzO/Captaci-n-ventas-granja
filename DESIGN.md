@@ -1,0 +1,62 @@
+# Sistema visual de Ventas Granja
+
+## Dirección
+
+La interfaz toma de ARKE una presentación oscura, compacta y orientada al trabajo. Conserva la navegación y el flujo de registro de guías de Ventas Granja. La densidad ayuda a capturar pesajes con rapidez; las divisiones finas separan áreas sin convertir cada dato en una tarjeta decorativa.
+
+## Tipografía
+
+- Familia: Plus Jakarta Sans, incluida en `src/VentasGranja.Desktop/Assets/Fonts`.
+- Títulos de página: 24 px, semibold.
+- Texto de interfaz: 12–13 px.
+- Etiquetas y ayudas: 10–11 px.
+- Importes y cantidades: numerales tabulares para alinear cifras.
+
+## Color
+
+La paleta oscura es la presentación principal. El tema claro sigue disponible y usa la misma jerarquía de superficies.
+
+| Uso | Oscuro | Claro |
+| --- | --- | --- |
+| Fondo de aplicación | `#151515` | `#F3F3F3` |
+| Navegación | `#1B1B1B` | `#FAFAFA` |
+| Superficie | `#202020` | `#FFFFFF` |
+| Campo editable | `#292929` | `#FAFAFA` |
+| Borde | `#383838` | `#DADADA` |
+| Texto principal | `#E5E5E5` | `#242424` |
+| Texto secundario | `#B4B4B4` | `#626262` |
+| Machos | `#50C9A5` | `#0C8067` |
+| Hembras | `#E88A7D` | `#B54D4B` |
+
+El color identifica estado, sección activa o acción. Las superficies permanecen neutras. No usar gradientes decorativos en la interfaz de trabajo.
+
+## Estructura
+
+- Navegación lateral fija de 184 px, con icono y nombre visible para cada sección.
+- La guía conserva los datos de cabecera arriba, los grupos de galpón y sexo en el área principal, y el resumen de la guía fijo a la derecha.
+- Ventas y Clientes usan encabezados compactos, una franja de cifras y listados con columnas alineadas.
+- Ajustes conserva el flujo de importación de respaldos existente.
+
+## Componentes y ritmo
+
+- Campos y controles compactos, con esquinas de 4 px y borde fino.
+- Separadores horizontales para estructurar listados y secciones.
+- Las tablas priorizan alineación de encabezados y valores; los valores numéricos usan numerales tabulares.
+- Machos y Hembras usan acentos turquesa y coral suaves, respectivamente.
+- Las filas activas y enfocadas se distinguen con el estado de selección o foco, sin aumentar el peso de todos los bordes.
+- El botón primario de confirmar pesaje mantiene un acento verde; el resto de acciones utiliza controles discretos.
+- La navegación usa acentos por sección solo en el destino activo.
+
+## Interacción
+
+- Hover y foco muestran el estado de interacción sin alterar la geometría del control.
+- La navegación aplica una escala sutil de 1.02 con una transición breve de 120 ms.
+- La rueda del mouse conserva el desplazamiento general de la página; los paneles con desplazamiento propio mantienen su comportamiento actual.
+- Los cambios de tema actualizan los recursos de color sin cambiar la estructura ni los datos.
+
+## Criterios de consistencia
+
+- Mantener compacta la captura de información de campo sin reducir legibilidad.
+- Mantener visibles las unidades y la jerarquía de encabezados de tabla.
+- No reintroducir tarjetas métricas repetidas, sombras pesadas o decoración que compita con el contenido.
+- Preservar el comportamiento funcional de guías, descuentos, pagos, ventas, clientes y ajustes al modificar presentación.

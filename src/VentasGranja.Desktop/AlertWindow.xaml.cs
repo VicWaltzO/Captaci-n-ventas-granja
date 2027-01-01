@@ -16,21 +16,21 @@ public partial class AlertWindow : Window
         DialogMessage.Text = message;
         DialogIcon.Text = isConfirmation ? "?" : isSuccess ? "✓" : "!";
 
-        Resources["DialogSurfaceBrush"] = Brush(isDarkMode ? "#1D2530" : "#FFFFFF");
-        Resources["DialogBorderBrush"] = Brush(isDarkMode ? "#354150" : "#E1E5E9");
-        Resources["DialogTextBrush"] = Brush(isDarkMode ? "#EDF2F7" : "#202630");
-        Resources["DialogMutedBrush"] = Brush(isDarkMode ? "#9AA8B7" : "#68737E");
-        Resources["DialogCancelBrush"] = Brush(isDarkMode ? "#2A3544" : "#EEF2F5");
+        Resources["DialogSurfaceBrush"] = Brush(isDarkMode ? "#202020" : "#FFFFFF");
+        Resources["DialogBorderBrush"] = Brush(isDarkMode ? "#383838" : "#DADADA");
+        Resources["DialogTextBrush"] = Brush(isDarkMode ? "#E5E5E5" : "#242424");
+        Resources["DialogMutedBrush"] = Brush(isDarkMode ? "#969696" : "#767676");
+        Resources["DialogCancelBrush"] = Brush(isDarkMode ? "#292929" : "#F3F3F3");
         Resources["DialogAccentBrush"] = Brush(isConfirmation
-            ? (isDarkMode ? "#F07A82" : "#B83B47")
+            ? (isDarkMode ? "#E88A7D" : "#B54D4B")
             : isSuccess
-                ? (isDarkMode ? "#46D9BA" : "#16866D")
-                : (isDarkMode ? "#F4B860" : "#B66A08"));
+                ? (isDarkMode ? "#50C9A5" : "#0C8067")
+                : (isDarkMode ? "#E7B751" : "#815B10"));
         Resources["DialogIconBackgroundBrush"] = Brush(isConfirmation
-            ? (isDarkMode ? "#40252C" : "#FCEAEC")
+            ? (isDarkMode ? "#332725" : "#F6ECEB")
             : isSuccess
-                ? (isDarkMode ? "#193B38" : "#E8F6F1")
-                : (isDarkMode ? "#403522" : "#FFF5E5"));
+                ? (isDarkMode ? "#24322E" : "#EAF4F0")
+                : (isDarkMode ? "#2B2519" : "#FFF5DE"));
 
         if (isConfirmation)
         {

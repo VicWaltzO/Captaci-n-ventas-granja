@@ -16,7 +16,7 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="ButtonFace" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+            <Border x:Name="ButtonFace" Background="{TemplateBinding Background}" CornerRadius="4" Padding="{TemplateBinding Padding}">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
             <ControlTemplate.Triggers>
@@ -29,10 +29,10 @@
       </Setter>
     </Style>
   </Window.Resources>
-  <Grid Margin="16">
+  <Grid Margin="8">
     <Border Background="{DynamicResource DialogSurfaceBrush}" BorderBrush="{DynamicResource DialogBorderBrush}"
-            BorderThickness="1" CornerRadius="14" Padding="22">
-      <Border.Effect><DropShadowEffect Color="#000000" BlurRadius="24" ShadowDepth="7" Opacity="0.22"/></Border.Effect>
+            BorderThickness="1" CornerRadius="4" Padding="18">
+      <Border.Effect><DropShadowEffect Color="#000000" BlurRadius="16" ShadowDepth="4" Opacity="0.2"/></Border.Effect>
       <Grid>
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <DockPanel LastChildFill="True">
@@ -42,13 +42,13 @@
           <TextBlock x:Name="DialogTitle" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource DialogTextBrush}"
                      VerticalAlignment="Center" Margin="0,0,12,0"/>
         </DockPanel>
-        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,20,0,22">
-          <Border x:Name="IconCircle" Width="42" Height="42" CornerRadius="21" Background="{DynamicResource DialogIconBackgroundBrush}" VerticalAlignment="Top">
-            <TextBlock x:Name="DialogIcon" Text="!" FontSize="21" FontWeight="SemiBold" Foreground="{DynamicResource DialogAccentBrush}"
+          <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,14,0,17">
+          <Border x:Name="IconCircle" Width="34" Height="34" CornerRadius="4" Background="{DynamicResource DialogIconBackgroundBrush}" VerticalAlignment="Top">
+            <TextBlock x:Name="DialogIcon" Text="!" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource DialogAccentBrush}"
                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Border>
-          <TextBlock x:Name="DialogMessage" FontSize="13" LineHeight="20" Foreground="{DynamicResource DialogTextBrush}"
-                     TextWrapping="Wrap" VerticalAlignment="Center" Margin="14,0,0,0"/>
+          <TextBlock x:Name="DialogMessage" FontSize="12" LineHeight="18" Foreground="{DynamicResource DialogTextBrush}"
+                     TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0,0,0"/>
         </StackPanel>
         <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right">
           <Button x:Name="CancelButton" Content="Cancelar" Style="{StaticResource DialogButtonStyle}"
