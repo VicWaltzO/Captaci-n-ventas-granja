@@ -42,7 +42,8 @@ El color identifica estado, sección activa o acción. Las superficies permanece
 - Campos y controles compactos, con esquinas de 4 px y borde fino.
 - Separadores horizontales para estructurar listados y secciones.
 - Las tablas priorizan alineación de encabezados y valores; los valores numéricos usan numerales tabulares.
-- En cada tarjeta, Jabas y Aves/jaba llevan el nombre sobre el campo; Total aves queda alineado al extremo derecho. Los totales de peso no repiten `kg`; el promedio general conserva `kg/ave`.
+- En cada tarjeta, Jabas y Aves/jaba llevan el nombre sobre el campo y el campo comienza alineado con su etiqueta; Total aves queda alineado al extremo derecho. Los encabezados de tabla usan `Tara`, `Bruto` y `Prom` sin unidades; el promedio general conserva `kg/ave`.
+- En modo de descuentos independientes, las casillas de Buche y Reposición se apilan junto al precio de cada tarjeta, sin caja exterior, y reflejan si el descuento está activo.
 - Una guía nueva empieza con los selectores de galpón y sin tarjetas de sexo. Las secciones aparecen cuando el operador pulsa `+ Macho` o `+ Hembra`; los datos existentes de guías antiguas se conservan al cargarlas.
 - Machos usa un acento azul cian; Hembras conserva el coral.
 - Las filas activas y enfocadas se distinguen con el estado de selección o foco, sin aumentar el peso de todos los bordes.
@@ -60,6 +61,6 @@ El color identifica estado, sección activa o acción. Las superficies permanece
 ## Criterios de consistencia
 
 - Mantener compacta la captura de información de campo sin reducir legibilidad.
-- Mantener visibles las unidades y la jerarquía de encabezados de tabla.
+- Mantener unidades donde aclaran el dato, como Precio/kg y Promedio general; los encabezados de la tabla permanecen compactos.
 - No reintroducir tarjetas métricas repetidas, sombras pesadas o decoración que compita con el contenido.
 - Preservar el comportamiento funcional de guías, descuentos, pagos, ventas, clientes y ajustes al modificar presentación.

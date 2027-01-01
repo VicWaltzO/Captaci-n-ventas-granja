@@ -510,14 +510,15 @@ public partial class MainWindow : Window
 
     private void AddBuche_Click(object sender, RoutedEventArgs e) => _viewModel.AddAdjustment("Buche");
     private void AddReposition_Click(object sender, RoutedEventArgs e) => _viewModel.AddAdjustment("Reposición");
-    private void AddSectionBuche_Click(object sender, RoutedEventArgs e)
+    private void SectionDiscountToggle_Changed(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { DataContext: WeightGroupViewModel section }) _viewModel.AddAdjustment("Buche", section);
-    }
+        if (sender is not CheckBox checkBox ||
+            checkBox.DataContext is not WeightGroupViewModel section ||
+            checkBox.Tag is not string type ||
+            checkBox.IsChecked is not bool isChecked)
+            return;
 
-    private void AddSectionReposition_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is Button { DataContext: WeightGroupViewModel section }) _viewModel.AddAdjustment("Reposición", section);
+        _viewModel.SetSectionAdjustment(type, section, isChecked);
     }
 
     private void RemoveAdjustment_Click(object sender, RoutedEventArgs e)

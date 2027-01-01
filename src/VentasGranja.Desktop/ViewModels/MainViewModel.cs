@@ -168,6 +168,11 @@ public sealed class WeightGroupViewModel : ObservableModel
         Sex = sex;
         SectionTitle = sectionNumber == 1 ? sex : $"{sex} {sectionNumber}";
         _pricePerKg = pricePerKg;
+        SectionDiscounts.CollectionChanged += (_, _) =>
+        {
+            Notify(nameof(HasBucheDiscount));
+            Notify(nameof(HasRepositionDiscount));
+        };
         Taras.CollectionChanged += (_, _) => { if (!_isEnsuringRows && !_isLoadingRows) Refresh(); };
         Tandas.CollectionChanged += (_, _) => { if (!_isEnsuringRows && !_isLoadingRows) Refresh(); };
     }
@@ -182,6 +187,8 @@ public sealed class WeightGroupViewModel : ObservableModel
     public ObservableCollection<GrossBatchViewModel> Tandas { get; } = [];
     public ObservableCollection<WeighingRowViewModel> Weighings { get; } = [];
     public ObservableCollection<AdjustmentViewModel> SectionDiscounts { get; } = [];
+    public bool HasBucheDiscount => SectionDiscounts.Any(item => item.Type == "Buche");
+    public bool HasRepositionDiscount => SectionDiscounts.Any(item => item.Type == "Reposición");
     public decimal PricePerKg { get => _pricePerKg; set { if (Set(ref _pricePerKg, value)) Refresh(); } }
     public int TotalBaskets
     {
@@ -905,7 +912,7 @@ public sealed class GuideViewModel : ObservableModel
         : "Prueba con otro nombre de cliente.";
     public string[] CustomerNames { get; } =
     [
-        "Astorga", "Benito", "Billy", "Chayo", "Miguel Chiara", "David Gutierrez",
+        "Astorga", "Benito", "Billy", "Chayo", "Miguel Chiara", "David Gutierrez", "Dink7",
         "Elvira", "Emilio", "Gavilán", "Jhon Lopez", "José Luis Cuadros",
         "Juan Acuña (Coracora)", "Juan Carlos Acuña (Nazca)", "Kevin", "Maicol Ríos",
         "Marcelino Yapuchura", "María García", "Miguel Ríos", "Nicolás Castro", "Ober",
@@ -1055,6 +1062,31 @@ public sealed class GuideViewModel : ObservableModel
             IsIndividual = true
         };
         AddAdjustment(adjustment, save: true);
+    }
+
+    public void SetSectionAdjustment(string type, WeightGroupViewModel section, bool isChecked)
+    {
+        var matchingAdjustments = Adjustments
+            .Where(item => item.IsIndividual && item.SectionId == section.SectionId && item.Type == type)
+            .ToList();
+
+        if (isChecked)
+        {
+            if (matchingAdjustments.Count == 0)
+            {
+                AddAdjustment(type, section);
+                return;
+            }
+
+            matchingAdjustments = matchingAdjustments.Skip(1).ToList();
+            if (matchingAdjustments.Count == 0) return;
+        }
+
+        foreach (var adjustment in matchingAdjustments)
+            RemoveAdjustmentCollections(adjustment);
+
+        RefreshTotals();
+        MarkDirty();
     }
 
     public void RemoveAdjustment(AdjustmentViewModel adjustment)
