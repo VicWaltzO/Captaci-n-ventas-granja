@@ -508,8 +508,16 @@ public partial class MainWindow : Window
         }
     }
 
-    private void AddBuche_Click(object sender, RoutedEventArgs e) => _viewModel.AddAdjustment("Buche");
-    private void AddReposition_Click(object sender, RoutedEventArgs e) => _viewModel.AddAdjustment("Reposición");
+    private void GeneralDiscountToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (sender is not CheckBox checkBox ||
+            checkBox.Tag is not string type ||
+            checkBox.IsChecked is not bool isChecked)
+            return;
+
+        _viewModel.SetGeneralAdjustment(type, isChecked);
+    }
+
     private void SectionDiscountToggle_Changed(object sender, RoutedEventArgs e)
     {
         if (sender is not CheckBox checkBox ||

@@ -93,11 +93,11 @@ public static class GuideCalculator
         var sectionSale = LotSaleAmount(section);
         var individualDiscounts = guide.Adjustments
             .Where(adjustment => adjustment.IsIndividual && adjustment.SectionId == sectionId)
-            .Sum(adjustment => AdjustmentAmount(guide, adjustment));
+            .Sum(adjustment => AdjustmentEffect(guide, adjustment));
         var guideSale = SaleTotal(guide);
         var generalDiscounts = guide.Adjustments
             .Where(adjustment => !adjustment.IsIndividual)
-            .Sum(adjustment => AdjustmentAmount(guide, adjustment));
+            .Sum(adjustment => AdjustmentEffect(guide, adjustment));
         var allocatedGeneralDiscounts = guideSale == 0 ? 0 : generalDiscounts * sectionSale / guideSale;
 
         return sectionSale - individualDiscounts - allocatedGeneralDiscounts;
@@ -115,8 +115,13 @@ public static class GuideCalculator
             : values.Sum(value => value.Average * value.BirdCount) / birdCount;
     }
 
-    public static decimal AdjustmentTotal(GuideDraft guide) => guide.Adjustments.Sum(adjustment =>
-        AdjustmentAmount(guide, adjustment));
+    public static decimal AdjustmentTotal(GuideDraft guide) => guide.Adjustments
+        .Where(adjustment => adjustment.Type != "Cargo")
+        .Sum(adjustment => AdjustmentAmount(guide, adjustment));
+
+    public static decimal ChargesTotal(GuideDraft guide) => guide.Adjustments
+        .Where(adjustment => adjustment.Type == "Cargo")
+        .Sum(adjustment => AdjustmentAmount(guide, adjustment));
 
     public static decimal AdjustmentAmount(GuideDraft guide, AdjustmentDraft adjustment)
     {
@@ -146,7 +151,13 @@ public static class GuideCalculator
     public static decimal PaymentsTotal(GuideDraft guide) => guide.Payments.Sum(payment => payment.Amount);
 
     public static decimal Balance(GuideDraft guide) =>
-        SaleTotal(guide) - AdjustmentTotal(guide) - PaymentsTotal(guide);
+        SaleTotal(guide) - AdjustmentTotal(guide) + ChargesTotal(guide) - PaymentsTotal(guide);
+
+    private static decimal AdjustmentEffect(GuideDraft guide, AdjustmentDraft adjustment)
+    {
+        var amount = AdjustmentAmount(guide, adjustment);
+        return adjustment.Type == "Cargo" ? -amount : amount;
+    }
 
     public static decimal TotalNet(GuideDraft guide) => guide.Galpones.Sum(galpon =>
         Sections(galpon, "Machos").Concat(Sections(galpon, "Hembras")).Sum(NetWeight));

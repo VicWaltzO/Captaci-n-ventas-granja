@@ -810,6 +810,13 @@ public sealed class GuideViewModel : ObservableModel
     public GuideViewModel(LocalDatabase database)
     {
         _database = database;
+        GeneralAdjustments.CollectionChanged += (_, _) =>
+        {
+            Notify(nameof(HasGeneralBuche));
+            Notify(nameof(HasGeneralReposition));
+            Notify(nameof(HasGeneralCargo));
+            Notify(nameof(HasGeneralExtraDiscount));
+        };
         _saveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         _saveTimer.Tick += (_, _) =>
         {
@@ -977,9 +984,14 @@ public sealed class GuideViewModel : ObservableModel
     }
     public bool IsGeneralDiscountMode => !IsSectionDiscountMode;
     public string DiscountButtonText => IsSectionDiscountMode ? "General" : "Independiente";
+    public bool HasGeneralBuche => GeneralAdjustments.Any(item => item.Type == "Buche");
+    public bool HasGeneralReposition => GeneralAdjustments.Any(item => item.Type == "Reposición");
+    public bool HasGeneralCargo => GeneralAdjustments.Any(item => item.Type == "Cargo");
+    public bool HasGeneralExtraDiscount => GeneralAdjustments.Any(item => item.Type == "Desc.");
     public bool IsEditable => true;
     public decimal SaleTotal => GuideCalculator.SaleTotal(ToDraft());
     public decimal AdjustmentTotal => GuideCalculator.AdjustmentTotal(ToDraft());
+    public decimal ChargeTotal => GuideCalculator.ChargesTotal(ToDraft());
     public decimal PaymentTotal => GuideCalculator.PaymentsTotal(ToDraft());
     public decimal Balance => GuideCalculator.Balance(ToDraft());
     public decimal TotalNet => GuideCalculator.TotalNet(ToDraft());
@@ -1099,6 +1111,39 @@ public sealed class GuideViewModel : ObservableModel
 
             matchingAdjustments = matchingAdjustments.Skip(1).ToList();
             if (matchingAdjustments.Count == 0) return;
+        }
+        else if (matchingAdjustments.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var adjustment in matchingAdjustments)
+            RemoveAdjustmentCollections(adjustment);
+
+        RefreshTotals();
+        MarkDirty();
+    }
+
+    public void SetGeneralAdjustment(string type, bool isChecked)
+    {
+        var matchingAdjustments = GeneralAdjustments
+            .Where(item => item.Type == type)
+            .ToList();
+
+        if (isChecked)
+        {
+            if (matchingAdjustments.Count == 0)
+            {
+                AddAdjustment(type);
+                return;
+            }
+
+            matchingAdjustments = matchingAdjustments.Skip(1).ToList();
+            if (matchingAdjustments.Count == 0) return;
+        }
+        else if (matchingAdjustments.Count == 0)
+        {
+            return;
         }
 
         foreach (var adjustment in matchingAdjustments)
@@ -1507,6 +1552,7 @@ public sealed class GuideViewModel : ObservableModel
 
         Notify(nameof(SaleTotal));
         Notify(nameof(AdjustmentTotal));
+        Notify(nameof(ChargeTotal));
         Notify(nameof(PaymentTotal));
         Notify(nameof(Balance));
         Notify(nameof(TotalNet));
