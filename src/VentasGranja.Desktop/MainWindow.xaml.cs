@@ -318,6 +318,41 @@ public partial class MainWindow : Window
         }
     }
 
+    private void CustomerNameTextBox_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && _viewModel.IsCustomerSuggestionOpen)
+        {
+            _viewModel.IsCustomerSuggestionOpen = false;
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key != Key.Enter || !_viewModel.IsCustomerSuggestionOpen || _viewModel.CustomerNameSuggestions.Count == 0)
+            return;
+
+        ApplyCustomerSuggestion(_viewModel.CustomerNameSuggestions[0]);
+        e.Handled = true;
+    }
+
+    private void CustomerSuggestionList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (sender is ListBox { SelectedItem: string customerName })
+            ApplyCustomerSuggestion(customerName);
+    }
+
+    private void CustomerSuggestionsPopup_Closed(object? sender, EventArgs e)
+    {
+        _viewModel.IsCustomerSuggestionOpen = false;
+    }
+
+    private void ApplyCustomerSuggestion(string customerName)
+    {
+        _viewModel.CustomerName = customerName;
+        _viewModel.IsCustomerSuggestionOpen = false;
+        CustomerNameTextBox.CaretIndex = CustomerNameTextBox.Text.Length;
+        CustomerNameTextBox.Focus();
+    }
+
     private void GuideNumber_PreviewTextInput(object sender, System.Windows.Input.TextCompositionEventArgs e)
     {
         e.Handled = !e.Text.All(char.IsDigit);
