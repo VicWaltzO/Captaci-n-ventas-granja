@@ -23,6 +23,12 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <ApplicationIcon>Assets\Brand\huevos-ventas.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\Brand\huevos-ventas.ico" />
+    <Resource Include="Assets\Brand\huevos-logo.png" />
+  </ItemGroup>
 
 </Project>
