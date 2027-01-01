@@ -39,7 +39,7 @@ El color identifica estado, sección activa o acción. Las superficies permanece
 
 ## Estructura
 
-- Navegación lateral fija de 184 px, con icono y nombre visible para cada sección.
+- Navegación lateral compacta de 64 px con solo iconos; al pasar el cursor se expande a 184 px y revela los nombres con una transición breve. Los botones conservan ayuda emergente en estado compacto.
 - La guía conserva los datos de cabecera arriba, los grupos de galpón y sexo en el área principal, y el resumen de la guía fijo a la derecha.
 - Ventas y Clientes usan encabezados compactos, una franja de cifras y listados con columnas alineadas.
 - Ajustes conserva el flujo de importación de respaldos existente.
