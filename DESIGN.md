@@ -49,8 +49,8 @@ El color identifica estado, sección activa o acción. Las superficies permanece
 - Campos y controles compactos, con esquinas de 4 px y borde fino.
 - Separadores horizontales para estructurar listados y secciones.
 - Las tablas priorizan alineación de encabezados y valores; los valores numéricos usan numerales tabulares.
-- En cada tarjeta, Jabas y Aves/jaba llevan el nombre sobre el campo y el campo comienza alineado con su etiqueta; Total aves queda alineado al extremo derecho. Los encabezados de tabla usan `Tara`, `Bruto` y `Prom` sin unidades; el promedio general conserva `kg/ave`.
-- La tarjeta de pesaje delimita Descuentos, Resumen de tarjeta y Pagos con subtítulos breves y divisores finos, sin añadir cajas a cada dato. Los descuentos individuales no repiten el galpón y sexo que ya aparecen en el encabezado.
+- En cada tarjeta, Jabas y Aves/jaba llevan el nombre sobre el campo y el campo comienza alineado con su etiqueta; Total aves queda alineado al extremo derecho. Los encabezados de tabla usan `Tara`, `Bruto` y `Prom` sin unidades; el promedio general muestra solo el valor.
+- La tarjeta de pesaje separa los detalles con divisores finos. El grupo de pagos se rotula `Pagos`, el saldo final se rotula `Pendiente`, y los descuentos individuales no repiten el galpón y sexo que ya aparecen en el encabezado.
 - El título de cada tarjeta de sexo muestra solo el sexo y su ordinal, centrado en la tarjeta; el control de eliminar conserva su lugar a la derecha.
 - En modo de descuentos independientes, Precio/kg va sobre su campo; las casillas de Buche, Reposición, Cargo y Desc. forman una matriz 2×2 a su derecha, sin caja exterior, y reflejan si el concepto está activo. Cargo y Desc. usan solo el campo de monto fijo. Los detalles quedan sin marco externo, Total se alinea al extremo derecho, y una línea tenue separa Buche y Reposición cuando coexisten. Estas entradas se quitan desde su casilla, sin tacho.
 - El modo General usa las mismas casillas. Buche y Reposición conservan unidades y peso; Cargo y Desc. aceptan solo un monto fijo. Los cargos y descuentos se reflejan por separado en el resumen.

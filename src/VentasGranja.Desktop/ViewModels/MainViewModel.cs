@@ -270,7 +270,7 @@ public sealed class WeightGroupViewModel : ObservableModel
     public string TareSummaryText => TareTotal == 0 ? string.Empty : $"{TareTotal:N1}";
     public string GrossSummaryText => GrossTotal == 0 ? string.Empty : $"{GrossTotal:N1}";
     public string NetSummaryText => NetWeight == 0 ? string.Empty : $"{NetWeight:N1}";
-    public string AverageSummaryText => GeneralAverage == 0 ? string.Empty : $"{GeneralAverage:N1} kg/ave";
+    public string AverageSummaryText => GeneralAverage == 0 ? string.Empty : $"{GeneralAverage:N1}";
     public string SaleSummaryText => SaleAmount == 0 ? string.Empty : $"S/ {SaleAmount:N2}";
 
     internal void RefreshSaleAmount(GuideDraft guide)
@@ -876,6 +876,7 @@ public sealed class PaymentGroupViewModel : ObservableModel
     public WeightGroupViewModel? Section { get; }
     public ObservableCollection<PaymentMethodOption> MethodOptions { get; }
     public ObservableCollection<PaymentViewModel> Entries { get; } = [];
+    public bool ShowScopeLabel => Section is null;
     public string ScopeLabel => Section is null ? "General" : $"{Section.GalponCode} · {Section.SectionTitle}";
 
     public void RefreshMethodOptions()
