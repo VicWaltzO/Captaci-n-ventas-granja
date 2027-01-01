@@ -872,7 +872,7 @@ public sealed class PaymentGroupViewModel : ObservableModel
 
 public sealed class PaymentViewModel : ObservableModel
 {
-    public static string[] AvailableMethods { get; } = ["Efectivo", "Yape", "BCP", "NC", "Huevos", "Otro"];
+    public static string[] AvailableMethods { get; } = ["Efectivo", "Yape", "BCP NC", "BCP Huevos", "Caja Ica", "Otro"];
 
     private string _method = "Efectivo";
     private decimal _amount;
@@ -902,6 +902,11 @@ public sealed class PaymentViewModel : ObservableModel
             Amount = isValid ? amount : 0;
             RaiseChanged();
         }
+    }
+    public void CommitAmountExpression()
+    {
+        if (!IsAmountExpressionValid || string.IsNullOrWhiteSpace(AmountInput)) return;
+        AmountInput = Amount.ToString("0.00", CultureInfo.CurrentCulture);
     }
     private bool _isAmountExpressionValid = true;
     private string _amountError = "";
@@ -937,9 +942,8 @@ public sealed class PaymentViewModel : ObservableModel
         var availableMethods = methods.ToList();
         var normalizedMethod = draft.Method switch
         {
-            "BCP NC" => "NC",
-            "BCP Huevos" => "Huevos",
-            "Caja Ica" => "Otro",
+            "BCP" or "NC" => "BCP NC",
+            "Huevos" => "BCP Huevos",
             _ => draft.Method
         };
         if (!availableMethods.Contains(normalizedMethod, StringComparer.Ordinal)) normalizedMethod = availableMethods.FirstOrDefault() ?? "Efectivo";

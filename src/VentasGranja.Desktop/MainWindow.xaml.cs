@@ -81,9 +81,9 @@ public partial class MainWindow : Window
         ["PaymentCheckBoxBrush"] = ("#777E83", "#B7BCC0"),
         ["PaymentCashBrush"] = ("#556B2F", "#A3B572"),
         ["PaymentYapeBrush"] = ("#7641A8", "#BC89E7"),
-        ["PaymentBcpBrush"] = ("#2266B2", "#7EB5F1"),
-        ["PaymentNcBrush"] = ("#8B6BB1", "#C0A3DE"),
-        ["PaymentEggsBrush"] = ("#A96809", "#F0B44D"),
+        ["PaymentBcpNcBrush"] = ("#8B6BB1", "#C0A3DE"),
+        ["PaymentBcpEggsBrush"] = ("#A96809", "#F0B44D"),
+        ["PaymentCajaIcaBrush"] = ("#B33A3A", "#E67C7C"),
         ["PaymentOtherBrush"] = ("#4B5158", "#E6E6E6"),
         ["QuietButtonBrush"] = ("#F7F7F7", "#262626"),
         ["QuietButtonTextBrush"] = ("#454545", "#D5D5D5"),
@@ -561,6 +561,12 @@ public partial class MainWindow : Window
             return;
 
         _viewModel.SetPaymentMethod(group, option.Method, checkBox.IsChecked == true);
+    }
+
+    private void PaymentAmount_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (sender is TextBox { DataContext: PaymentViewModel payment })
+            payment.CommitAmountExpression();
     }
 
     private void AddWeighingRow_Click(object sender, RoutedEventArgs e)

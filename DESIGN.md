@@ -30,9 +30,9 @@ La paleta oscura es la presentación principal. El tema claro sigue disponible y
 | Mixto | `#C59AEF` | `#7045A0` |
 | Pago Efectivo | `#A3B572` | `#556B2F` |
 | Pago Yape | `#BC89E7` | `#7641A8` |
-| Pago BCP | `#7EB5F1` | `#2266B2` |
-| Pago NC | `#C0A3DE` | `#8B6BB1` |
-| Pago Huevos | `#F0B44D` | `#A96809` |
+| Pago BCP NC | `#C0A3DE` | `#8B6BB1` |
+| Pago BCP Huevos | `#F0B44D` | `#A96809` |
+| Pago Caja Ica | `#E67C7C` | `#B33A3A` |
 | Pago Otro | `#E6E6E6` | `#4B5158` |
 
 El color identifica estado, sección activa o acción. Las superficies permanecen neutras. No usar gradientes decorativos en la interfaz de trabajo.
@@ -53,7 +53,7 @@ El color identifica estado, sección activa o acción. Las superficies permanece
 - El título de cada tarjeta de sexo muestra solo el sexo y su ordinal, centrado en la tarjeta; el control de eliminar conserva su lugar a la derecha.
 - En modo de descuentos independientes, Precio/kg va sobre su campo; las casillas de Buche, Reposición, Cargo y Desc. forman una matriz 2×2 a su derecha, sin caja exterior, y reflejan si el concepto está activo. Cargo y Desc. usan solo el campo de monto fijo. Los detalles quedan sin marco externo, Total se alinea al extremo derecho, y una línea tenue separa Buche y Reposición cuando coexisten. Estas entradas se quitan desde su casilla, sin tacho.
 - El modo General usa las mismas casillas. Buche y Reposición conservan unidades y peso; Cargo y Desc. aceptan solo un monto fijo. Los cargos y descuentos se reflejan por separado en el resumen.
-- Pagos usa el selector General/Independiente. Cada alcance muestra una matriz de métodos 2×3. Marcar un método añade su campo de monto; desmarcarlo lo quita. Cada monto acepta expresiones aritméticas como `=500+500+500`. Los pagos independientes se alojan dentro de cada tarjeta.
+- Pagos usa el selector General/Independiente. Cada alcance muestra una matriz de métodos 2×3 con Efectivo, Yape, BCP NC, BCP Huevos, Caja Ica y Otro. Marcar un método añade su campo de monto; desmarcarlo lo quita. Cada monto acepta expresiones aritméticas como `=500+500+500`; al salir del campo muestra el resultado con dos decimales. Los pagos independientes se alojan dentro de cada tarjeta.
 - Una guía nueva empieza con los selectores de galpón y sin tarjetas de sexo. Las secciones aparecen cuando el operador pulsa `+ Macho`, `+ Hembra` o `+ Mixto`; los datos existentes de guías antiguas se conservan al cargarlas.
 - Machos usa un acento azul cian, Hembras conserva el coral y Mixto usa morado.
 - Las filas activas y enfocadas se distinguen con el estado de selección o foco, sin aumentar el peso de todos los bordes.
