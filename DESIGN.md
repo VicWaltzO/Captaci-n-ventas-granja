@@ -25,7 +25,7 @@ La paleta oscura es la presentación principal. El tema claro sigue disponible y
 | Borde | `#383838` | `#DADADA` |
 | Texto principal | `#E5E5E5` | `#242424` |
 | Texto secundario | `#B4B4B4` | `#626262` |
-| Machos | `#50C9A5` | `#0C8067` |
+| Machos | `#62BFEA` | `#176D91` |
 | Hembras | `#E88A7D` | `#B54D4B` |
 
 El color identifica estado, sección activa o acción. Las superficies permanecen neutras. No usar gradientes decorativos en la interfaz de trabajo.
@@ -44,7 +44,7 @@ El color identifica estado, sección activa o acción. Las superficies permanece
 - Las tablas priorizan alineación de encabezados y valores; los valores numéricos usan numerales tabulares.
 - En cada tarjeta, Jabas y Aves/jaba llevan el nombre sobre el campo; Total aves queda alineado al extremo derecho. Los totales de peso no repiten `kg`; el promedio general conserva `kg/ave`.
 - Una guía nueva empieza con los selectores de galpón y sin tarjetas de sexo. Las secciones aparecen cuando el operador pulsa `+ Macho` o `+ Hembra`; los datos existentes de guías antiguas se conservan al cargarlas.
-- Machos y Hembras usan acentos turquesa y coral suaves, respectivamente.
+- Machos usa un acento azul cian; Hembras conserva el coral.
 - Las filas activas y enfocadas se distinguen con el estado de selección o foco, sin aumentar el peso de todos los bordes.
 - El botón primario de confirmar pesaje mantiene un acento verde; el resto de acciones utiliza controles discretos.
 - La navegación usa acentos por sección solo en el destino activo.
@@ -52,6 +52,7 @@ El color identifica estado, sección activa o acción. Las superficies permanece
 ## Interacción
 
 - Hover y foco muestran el estado de interacción sin alterar la geometría del control.
+- Las sugerencias de cliente aceptan cualquier palabra del nombre y comparan sin distinguir tildes; al elegir una sugerencia se conserva el nombre completo original.
 - La navegación aplica una escala sutil de 1.02 con una transición breve de 120 ms.
 - La rueda del mouse conserva el desplazamiento general de la página; los paneles con desplazamiento propio mantienen su comportamiento actual.
 - Los cambios de tema actualizan los recursos de color sin cambiar la estructura ni los datos.

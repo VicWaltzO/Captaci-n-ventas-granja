@@ -1,7 +1,9 @@
 using System.IO;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Globalization;
 using System.Runtime.CompilerServices;
+using System.Text;
 using System.Windows.Threading;
 using VentasGranja.Core;
 using VentasGranja.Desktop.Persistence;
@@ -777,6 +779,7 @@ public sealed class GuideViewModel : ObservableModel
     private string _currentPage = "Guide";
     private string _salesSearchText = "";
     private string _customersSearchText = "";
+    private bool _isCustomerSuggestionOpen;
 
     public GuideViewModel(LocalDatabase database)
     {
@@ -831,6 +834,7 @@ public sealed class GuideViewModel : ObservableModel
             }
         }
 
+        RefreshCustomerSuggestions(_customerName, openSuggestions: false);
         RefreshBusinessRecords();
     }
 
@@ -844,6 +848,7 @@ public sealed class GuideViewModel : ObservableModel
     public ObservableCollection<ConfirmedGuideSummary> FilteredGuides { get; } = [];
     public ObservableCollection<CustomerSummary> CustomerSummaries { get; } = [];
     public ObservableCollection<CustomerSummary> FilteredCustomers { get; } = [];
+    public ObservableCollection<string> CustomerNameSuggestions { get; } = [];
     public string CurrentPage
     {
         get => _currentPage;
@@ -909,7 +914,21 @@ public sealed class GuideViewModel : ObservableModel
     public string[] PaymentMethods { get; } = ["Efectivo", "Yape", "BCP NC", "BCP Huevos", "Caja Ica"];
     public string[] Sexes { get; } = ["Machos", "Hembras"];
     public string GuideNumber { get => _guideNumber == "0" ? "" : _guideNumber; set { if (Set(ref _guideNumber, value)) MarkDirty(); } }
-    public string CustomerName { get => _customerName; set { if (Set(ref _customerName, value)) MarkDirty(); } }
+    public string CustomerName
+    {
+        get => _customerName;
+        set
+        {
+            if (!Set(ref _customerName, value)) return;
+            MarkDirty();
+            RefreshCustomerSuggestions(value, openSuggestions: true);
+        }
+    }
+    public bool IsCustomerSuggestionOpen
+    {
+        get => _isCustomerSuggestionOpen;
+        set => Set(ref _isCustomerSuggestionOpen, value);
+    }
     public DateTime Date { get => _date; set { if (Set(ref _date, value)) MarkDirty(); } }
     public string SaveStatus { get => _saveStatus; private set => Set(ref _saveStatus, value); }
     public bool IsConfirmed { get => _isConfirmed; private set => Set(ref _isConfirmed, value); }
@@ -1139,6 +1158,7 @@ public sealed class GuideViewModel : ObservableModel
 
         Notify(nameof(GuideNumber));
         Notify(nameof(CustomerName));
+        RefreshCustomerSuggestions(_customerName, openSuggestions: false);
         Notify(nameof(Date));
         Notify(nameof(IsConfirmed));
         Notify(nameof(IsSectionDiscountMode));
@@ -1184,6 +1204,7 @@ public sealed class GuideViewModel : ObservableModel
 
         Notify(nameof(GuideNumber));
         Notify(nameof(CustomerName));
+        RefreshCustomerSuggestions(_customerName, openSuggestions: false);
         Notify(nameof(Date));
         Notify(nameof(IsConfirmed));
         Notify(nameof(IsSectionDiscountMode));
@@ -1244,7 +1265,7 @@ public sealed class GuideViewModel : ObservableModel
         var matchingGuides = ConfirmedGuides.Where(guide =>
             query.Length == 0 ||
             guide.GuideNumber.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
-            guide.CustomerName.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
+            CustomerNameMatches(guide.CustomerName, query) ||
             guide.Date.ToString("dd/MM/yyyy").Contains(query, StringComparison.OrdinalIgnoreCase));
 
         FilteredGuides.Clear();
@@ -1258,13 +1279,60 @@ public sealed class GuideViewModel : ObservableModel
     {
         var query = CustomersSearchText.Trim();
         var matchingCustomers = CustomerSummaries.Where(customer =>
-            query.Length == 0 || customer.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase));
+            query.Length == 0 || CustomerNameMatches(customer.Name, query));
 
         FilteredCustomers.Clear();
         foreach (var customer in matchingCustomers) FilteredCustomers.Add(customer);
         Notify(nameof(IsCustomersEmpty));
         Notify(nameof(CustomersEmptyMessage));
         Notify(nameof(CustomersEmptyDescription));
+    }
+
+    private void RefreshCustomerSuggestions(string query, bool openSuggestions)
+    {
+        var isKnownFullName = CustomerNames.Any(name =>
+            string.Equals(NormalizeCustomerText(name), NormalizeCustomerText(query), StringComparison.Ordinal));
+        var matchingNames = string.IsNullOrWhiteSpace(query) || isKnownFullName
+            ? CustomerNames.ToList()
+            : CustomerNames.Where(name => CustomerNameMatches(name, query)).ToList();
+
+        CustomerNameSuggestions.Clear();
+        foreach (var name in matchingNames)
+            CustomerNameSuggestions.Add(name);
+
+        IsCustomerSuggestionOpen = openSuggestions &&
+            !string.IsNullOrWhiteSpace(query) &&
+            !isKnownFullName &&
+            matchingNames.Count > 0;
+    }
+
+    private static bool CustomerNameMatches(string? customerName, string? query)
+    {
+        var queryTerms = NormalizeCustomerText(query)
+            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (queryTerms.Length == 0) return true;
+
+        var nameTerms = NormalizeCustomerText(customerName)
+            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        return queryTerms.All(queryTerm => nameTerms.Any(nameTerm =>
+            nameTerm.Contains(queryTerm, StringComparison.Ordinal)));
+    }
+
+    private static string NormalizeCustomerText(string? value)
+    {
+        if (string.IsNullOrEmpty(value)) return string.Empty;
+        var decomposed = value.Normalize(NormalizationForm.FormD);
+        var normalized = new StringBuilder(decomposed.Length);
+        foreach (var character in decomposed)
+        {
+            var category = CharUnicodeInfo.GetUnicodeCategory(character);
+            if (category is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark or UnicodeCategory.EnclosingMark)
+                continue;
+
+            normalized.Append(char.ToLowerInvariant(character));
+        }
+
+        return normalized.ToString().Normalize(NormalizationForm.FormC);
     }
 
     private void AddGalpon(GalponViewModel galpon, bool save)
