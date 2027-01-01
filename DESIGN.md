@@ -27,6 +27,7 @@ La paleta oscura es la presentación principal. El tema claro sigue disponible y
 | Texto secundario | `#B4B4B4` | `#626262` |
 | Machos | `#62BFEA` | `#176D91` |
 | Hembras | `#E88A7D` | `#B54D4B` |
+| Mixto | `#C59AEF` | `#7045A0` |
 
 El color identifica estado, sección activa o acción. Las superficies permanecen neutras. No usar gradientes decorativos en la interfaz de trabajo.
 
@@ -44,10 +45,11 @@ El color identifica estado, sección activa o acción. Las superficies permanece
 - Las tablas priorizan alineación de encabezados y valores; los valores numéricos usan numerales tabulares.
 - En cada tarjeta, Jabas y Aves/jaba llevan el nombre sobre el campo y el campo comienza alineado con su etiqueta; Total aves queda alineado al extremo derecho. Los encabezados de tabla usan `Tara`, `Bruto` y `Prom` sin unidades; el promedio general conserva `kg/ave`.
 - El título de cada tarjeta de sexo muestra solo el sexo y su ordinal, centrado en la tarjeta; el control de eliminar conserva su lugar a la derecha.
-- En modo de descuentos independientes, Precio/kg va sobre su campo; las casillas de Buche y Reposición se apilan a su derecha, sin caja exterior, y reflejan si el descuento está activo. Sus detalles quedan sin marco externo, Total se alinea al extremo derecho, y una línea tenue separa ambas entradas cuando coexisten. Estas entradas se quitan desde su casilla, sin tacho.
-- El modo General también usa casillas para Buche y Reposición, junto con `Cargo` y `Desc.`; sus importes se reflejan por separado en el resumen de guía.
-- Una guía nueva empieza con los selectores de galpón y sin tarjetas de sexo. Las secciones aparecen cuando el operador pulsa `+ Macho` o `+ Hembra`; los datos existentes de guías antiguas se conservan al cargarlas.
-- Machos usa un acento azul cian; Hembras conserva el coral.
+- En modo de descuentos independientes, Precio/kg va sobre su campo; las casillas de Buche, Reposición, Cargo y Desc. se apilan a su derecha, sin caja exterior, y reflejan si el concepto está activo. Cargo y Desc. usan solo el campo de monto fijo. Los detalles quedan sin marco externo, Total se alinea al extremo derecho, y una línea tenue separa Buche y Reposición cuando coexisten. Estas entradas se quitan desde su casilla, sin tacho.
+- El modo General usa las mismas casillas. Buche y Reposición conservan unidades y peso; Cargo y Desc. aceptan solo un monto fijo. Los cargos y descuentos se reflejan por separado en el resumen.
+- Pagos usa el selector General/Independiente. Cada pago tiene un solo método activo y un campo de monto que acepta expresiones aritméticas como `=500+500+500`. Los pagos independientes se alojan dentro de cada tarjeta.
+- Una guía nueva empieza con los selectores de galpón y sin tarjetas de sexo. Las secciones aparecen cuando el operador pulsa `+ Macho`, `+ Hembra` o `+ Mixto`; los datos existentes de guías antiguas se conservan al cargarlas.
+- Machos usa un acento azul cian, Hembras conserva el coral y Mixto usa morado.
 - Las filas activas y enfocadas se distinguen con el estado de selección o foco, sin aumentar el peso de todos los bordes.
 - El botón primario de confirmar pesaje mantiene un acento verde; el resto de acciones utiliza controles discretos.
 - La navegación usa acentos por sección solo en el destino activo.

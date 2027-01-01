@@ -162,6 +162,7 @@ public sealed class WeightGroupViewModel : ObservableModel
     private string _galponCode = "";
     private bool _isEnsuringRows;
     private bool _isLoadingRows;
+    private bool _isOrderingSectionDiscounts;
 
     public WeightGroupViewModel(string sex, decimal pricePerKg = 0, int sectionNumber = 1)
     {
@@ -172,6 +173,8 @@ public sealed class WeightGroupViewModel : ObservableModel
         {
             Notify(nameof(HasBucheDiscount));
             Notify(nameof(HasRepositionDiscount));
+            Notify(nameof(HasCargoDiscount));
+            Notify(nameof(HasExtraDiscount));
             RefreshSectionDiscountPresentation();
         };
         Taras.CollectionChanged += (_, _) => { if (!_isEnsuringRows && !_isLoadingRows) Refresh(); };
@@ -188,8 +191,11 @@ public sealed class WeightGroupViewModel : ObservableModel
     public ObservableCollection<GrossBatchViewModel> Tandas { get; } = [];
     public ObservableCollection<WeighingRowViewModel> Weighings { get; } = [];
     public ObservableCollection<AdjustmentViewModel> SectionDiscounts { get; } = [];
+    public ObservableCollection<PaymentViewModel> SectionPayments { get; } = [];
     public bool HasBucheDiscount => SectionDiscounts.Any(item => item.Type == "Buche");
     public bool HasRepositionDiscount => SectionDiscounts.Any(item => item.Type == "Reposición");
+    public bool HasCargoDiscount => SectionDiscounts.Any(item => item.Type == "Cargo");
+    public bool HasExtraDiscount => SectionDiscounts.Any(item => item.Type == "Desc.");
     public decimal PricePerKg { get => _pricePerKg; set { if (Set(ref _pricePerKg, value)) Refresh(); } }
     public int TotalBaskets
     {
@@ -371,9 +377,27 @@ public sealed class WeightGroupViewModel : ObservableModel
 
     private void RefreshSectionDiscountPresentation()
     {
+        if (_isOrderingSectionDiscounts) return;
+        _isOrderingSectionDiscounts = true;
+        try
+        {
+            var ordered = SectionDiscounts
+                .OrderBy(item => item.Type switch { "Buche" => 0, "Reposición" => 1, "Cargo" => 2, "Desc." => 3, _ => 4 })
+                .ToList();
+            for (var index = 0; index < ordered.Count; index++)
+            {
+                var currentIndex = SectionDiscounts.IndexOf(ordered[index]);
+                if (currentIndex != index) SectionDiscounts.Move(currentIndex, index);
+            }
+        }
+        finally
+        {
+            _isOrderingSectionDiscounts = false;
+        }
+
         for (var index = 0; index < SectionDiscounts.Count; index++)
             SectionDiscounts[index].ShowSectionDividerBefore =
-                SectionDiscounts.Count == 2 && HasBucheDiscount && HasRepositionDiscount && index == 1;
+                HasBucheDiscount && HasRepositionDiscount && SectionDiscounts[index].Type == "Reposición";
     }
 
     public void Load(SexWeightDraft draft)
@@ -452,6 +476,7 @@ public sealed class GalponViewModel : ObservableModel
         _nameInput = name;
         MachoSections.CollectionChanged += (_, _) => RefreshSectionLayout();
         HembraSections.CollectionChanged += (_, _) => RefreshSectionLayout();
+        MixtoSections.CollectionChanged += (_, _) => RefreshSectionLayout();
     }
 
     public string[] Codes => ValidCodes;
@@ -462,7 +487,7 @@ public sealed class GalponViewModel : ObservableModel
         {
             var code = (value ?? string.Empty).Trim().ToUpperInvariant();
             if (!ValidCodes.Contains(code, StringComparer.Ordinal) || !Set(ref _name, code)) return;
-            foreach (var section in MachoSections.Concat(HembraSections)) section.SetGalponCode(code);
+            foreach (var section in SectionCards) section.SetGalponCode(code);
             if (_nameInput != code)
             {
                 _nameInput = code;
@@ -498,9 +523,10 @@ public sealed class GalponViewModel : ObservableModel
     }
     public ObservableCollection<WeightGroupViewModel> MachoSections { get; } = [];
     public ObservableCollection<WeightGroupViewModel> HembraSections { get; } = [];
-    public IEnumerable<WeightGroupViewModel> SectionCards => MachoSections.Concat(HembraSections);
-    public bool HasAnySections => MachoSections.Count + HembraSections.Count > 0;
-    public bool HasMultipleSections => MachoSections.Count + HembraSections.Count > 1;
+    public ObservableCollection<WeightGroupViewModel> MixtoSections { get; } = [];
+    public IEnumerable<WeightGroupViewModel> SectionCards => MachoSections.Concat(HembraSections).Concat(MixtoSections);
+    public bool HasAnySections => MachoSections.Count + HembraSections.Count + MixtoSections.Count > 0;
+    public bool HasMultipleSections => MachoSections.Count + HembraSections.Count + MixtoSections.Count > 1;
     public event Action? SectionLayoutChanged;
     public void AddSection(string sex) => AddSection(sex, markChanged: true);
 
@@ -514,7 +540,7 @@ public sealed class GalponViewModel : ObservableModel
 
     private void AddSection(string sex, bool markChanged)
     {
-        var sections = sex == "Machos" ? MachoSections : HembraSections;
+        var sections = SectionsFor(sex);
         var group = new WeightGroupViewModel(sex, sectionNumber: sections.Count + 1);
         group.SetGalponCode(Name);
         group.Changed += (_, _) => HandleSectionChanged(group);
@@ -525,7 +551,7 @@ public sealed class GalponViewModel : ObservableModel
 
     public bool RemoveSection(WeightGroupViewModel section)
     {
-        var sections = section.Sex == "Machos" ? MachoSections : HembraSections;
+        var sections = SectionsFor(section.Sex);
         if (!section.CanRemove || !sections.Remove(section)) return false;
 
         RefreshSectionNumbers(sections);
@@ -541,7 +567,7 @@ public sealed class GalponViewModel : ObservableModel
 
     private void LoadSections(string sex, IReadOnlyList<SexWeightDraft> drafts)
     {
-        var sections = sex == "Machos" ? MachoSections : HembraSections;
+        var sections = SectionsFor(sex);
         sections.Clear();
         for (var index = 0; index < drafts.Count; index++)
         {
@@ -574,6 +600,11 @@ public sealed class GalponViewModel : ObservableModel
         else if (HasLegacySectionData(draft.Hembras))
             viewModel.LoadSections("Hembras", [draft.Hembras]);
 
+        if (draft.HasExplicitSections || draft.MixtoSections.Count > 0)
+            viewModel.LoadSections("Mixto", draft.MixtoSections);
+        else if (HasLegacySectionData(draft.Mixtos))
+            viewModel.LoadSections("Mixto", [draft.Mixtos]);
+
         return viewModel;
     }
 
@@ -590,9 +621,19 @@ public sealed class GalponViewModel : ObservableModel
         Name = Name,
         Machos = MachoSections.FirstOrDefault()?.ToDraft() ?? new SexWeightDraft(),
         Hembras = HembraSections.FirstOrDefault()?.ToDraft() ?? new SexWeightDraft(),
+        Mixtos = MixtoSections.FirstOrDefault()?.ToDraft() ?? new SexWeightDraft(),
         MachoSections = MachoSections.Select(section => section.ToDraft()).ToList(),
         HembraSections = HembraSections.Select(section => section.ToDraft()).ToList(),
+        MixtoSections = MixtoSections.Select(section => section.ToDraft()).ToList(),
         HasExplicitSections = true
+    };
+
+    private ObservableCollection<WeightGroupViewModel> SectionsFor(string sex) => sex switch
+    {
+        "Machos" => MachoSections,
+        "Hembras" => HembraSections,
+        "Mixto" => MixtoSections,
+        _ => throw new ArgumentOutOfRangeException(nameof(sex), sex, "Categoría de tarjeta no válida.")
     };
 }
 
@@ -631,7 +672,7 @@ public sealed class AdjustmentViewModel : ObservableModel
         AvailableTargets = availableTargets;
     }
 
-    public string Type { get => _type; set { if (Set(ref _type, value)) Notify(nameof(IsBuche)); } }
+    public string Type { get => _type; set { if (Set(ref _type, value)) { Notify(nameof(IsBuche)); Notify(nameof(IsFixedAmount)); } } }
     public string Galpon { get => _galpon; private set { if (Set(ref _galpon, value)) Notify(nameof(ScopeLabel)); } }
     public string Sex { get => _sex; private set { if (Set(ref _sex, value)) Notify(nameof(ScopeLabel)); } }
     public Guid SectionId => SelectedSectionId;
@@ -697,6 +738,7 @@ public sealed class AdjustmentViewModel : ObservableModel
     }
     public string Reason { get => _reason; set => Set(ref _reason, value); }
     public bool IsBuche => Type == "Buche";
+    public bool IsFixedAmount => Type is "Cargo" or "Desc.";
     public decimal CalculatedAmount => _calculatedAmount;
 
     public void ToggleScope()
@@ -733,6 +775,16 @@ public sealed class AdjustmentViewModel : ObservableModel
 
     public void RefreshCalculatedAmount(GuideDraft guide)
     {
+        if (IsFixedAmount)
+        {
+            if (!IsAmountOverridden && _calculatedAmount != 0)
+            {
+                _calculatedAmount = 0;
+                Notify(nameof(CalculatedAmount));
+                Notify(nameof(Amount));
+            }
+            return;
+        }
         if (IsAmountOverridden) return;
 
         var calculatedAmount = GuideCalculator.AdjustmentAmount(guide, ToDraft());
@@ -769,7 +821,8 @@ public sealed class AdjustmentViewModel : ObservableModel
             _isQuantityOverridden = draft.IsQuantityOverridden,
             _isKgPerUnitOverridden = draft.IsKgPerUnitOverridden,
             ManualAmount = draft.ManualAmount,
-            IsAmountOverridden = draft.IsAmountOverridden || (draft.Type == "Reposición" && draft.ManualAmount != 0),
+            IsAmountOverridden = draft.IsAmountOverridden ||
+                ((draft.Type is "Reposición" or "Cargo" or "Desc.") && draft.ManualAmount != 0),
             Reason = draft.Reason,
             IsIndividual = draft.IsIndividual
         };
@@ -780,14 +833,220 @@ public sealed class AdjustmentViewModel : ObservableModel
     }
 }
 
+public sealed class PaymentMethodOption : ObservableModel
+{
+    private bool _isChecked;
+
+    public PaymentMethodOption(string method, bool isChecked)
+    {
+        Method = method;
+        _isChecked = isChecked;
+    }
+
+    public string Method { get; }
+    public bool IsChecked { get => _isChecked; set => Set(ref _isChecked, value); }
+}
+
 public sealed class PaymentViewModel : ObservableModel
 {
     private string _method = "Efectivo";
     private decimal _amount;
+    private string _amountInput = "";
+    private string _galpon = "";
+    private string _sex = "";
+    private bool _isIndividual;
+    private Guid _sectionId;
 
-    public string Method { get => _method; set => Set(ref _method, value); }
-    public decimal Amount { get => _amount; set => Set(ref _amount, value); }
-    public PaymentDraft ToDraft() => new() { Method = Method, Amount = Amount };
+    public PaymentViewModel(IEnumerable<string>? methods = null)
+    {
+        MethodOptions = new ObservableCollection<PaymentMethodOption>((methods ?? ["Efectivo", "Yape", "BCP NC", "BCP Huevos", "Caja Ica"])
+            .Select(method => new PaymentMethodOption(method, method == _method)));
+        AmountInput = "";
+    }
+
+    public ObservableCollection<PaymentMethodOption> MethodOptions { get; }
+    public string Method { get => _method; private set { if (Set(ref _method, value)) RefreshMethodOptions(); } }
+    public decimal Amount { get => _amount; private set => Set(ref _amount, value); }
+    public string AmountInput
+    {
+        get => _amountInput;
+        set
+        {
+            if (!Set(ref _amountInput, value ?? string.Empty)) return;
+            var isValid = PaymentExpression.TryEvaluate(_amountInput, out var amount);
+            IsAmountExpressionValid = isValid;
+            AmountError = isValid ? "" : "Revisa la expresión. Ejemplo: =500+500+500";
+            Amount = isValid ? amount : 0;
+            RaiseChanged();
+        }
+    }
+    private bool _isAmountExpressionValid = true;
+    private string _amountError = "";
+    public bool IsAmountExpressionValid { get => _isAmountExpressionValid; private set => Set(ref _isAmountExpressionValid, value); }
+    public string AmountError { get => _amountError; private set => Set(ref _amountError, value); }
+    public string Galpon { get => _galpon; private set { if (Set(ref _galpon, value)) Notify(nameof(ScopeLabel)); } }
+    public string Sex { get => _sex; private set { if (Set(ref _sex, value)) Notify(nameof(ScopeLabel)); } }
+    public bool IsIndividual { get => _isIndividual; private set { if (Set(ref _isIndividual, value)) Notify(nameof(ScopeLabel)); } }
+    public Guid SectionId { get => _sectionId; private set => Set(ref _sectionId, value); }
+    public string ScopeLabel => IsIndividual ? $"{Galpon} · {Sex}" : "General";
+
+    public void SelectMethod(string method)
+    {
+        if (MethodOptions.All(option => option.Method != method)) return;
+        Method = method;
+        RefreshMethodOptions();
+        RaiseChanged();
+    }
+
+    public void SetScope(WeightGroupViewModel? section)
+    {
+        IsIndividual = section is not null;
+        SectionId = section?.SectionId ?? Guid.Empty;
+        Galpon = section?.GalponCode ?? "";
+        Sex = section?.SectionTitle ?? "";
+    }
+
+    public void RefreshMethodOptions()
+    {
+        foreach (var option in MethodOptions)
+            option.IsChecked = option.Method == Method;
+        Notify(nameof(MethodOptions));
+    }
+
+    public PaymentDraft ToDraft() => new()
+    {
+        Method = Method,
+        Amount = Amount,
+        AmountExpression = AmountInput,
+        IsIndividual = IsIndividual,
+        Galpon = Galpon,
+        Sex = Sex,
+        SectionId = SectionId
+    };
+
+    public static PaymentViewModel FromDraft(PaymentDraft draft, IEnumerable<string> methods)
+    {
+        var payment = new PaymentViewModel(methods)
+        {
+            _method = draft.Method,
+            _amount = draft.Amount,
+            _amountInput = draft.AmountExpression,
+            _galpon = draft.Galpon,
+            _sex = draft.Sex,
+            _isIndividual = draft.IsIndividual,
+            _sectionId = draft.SectionId
+        };
+        if (string.IsNullOrWhiteSpace(payment._amountInput))
+            payment._amountInput = draft.Amount == 0 ? "" : draft.Amount.ToString("0.00", CultureInfo.InvariantCulture);
+        if (PaymentExpression.TryEvaluate(payment._amountInput, out var parsedAmount))
+            payment._amount = parsedAmount;
+        else
+        {
+            payment._amount = 0;
+            payment._isAmountExpressionValid = false;
+            payment._amountError = "Revisa la expresión. Ejemplo: =500+500+500";
+        }
+        payment.RefreshMethodOptions();
+        return payment;
+    }
+}
+
+internal static class PaymentExpression
+{
+    public static bool TryEvaluate(string? expression, out decimal result)
+    {
+        result = 0;
+        if (string.IsNullOrWhiteSpace(expression)) return true;
+        try
+        {
+            var parser = new Parser(expression.Trim().TrimStart('='));
+            result = parser.Parse();
+            return true;
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+        catch (DivideByZeroException)
+        {
+            return false;
+        }
+        catch (OverflowException)
+        {
+            return false;
+        }
+    }
+
+    private sealed class Parser(string text)
+    {
+        private int _position;
+
+        public decimal Parse()
+        {
+            var result = ParseExpression();
+            SkipWhitespace();
+            if (_position != text.Length) throw new FormatException();
+            return result;
+        }
+
+        private decimal ParseExpression()
+        {
+            var value = ParseTerm();
+            while (true)
+            {
+                SkipWhitespace();
+                if (TryRead('+')) value += ParseTerm();
+                else if (TryRead('-')) value -= ParseTerm();
+                else return value;
+            }
+        }
+
+        private decimal ParseTerm()
+        {
+            var value = ParseFactor();
+            while (true)
+            {
+                SkipWhitespace();
+                if (TryRead('*')) value *= ParseFactor();
+                else if (TryRead('/')) value /= ParseFactor();
+                else return value;
+            }
+        }
+
+        private decimal ParseFactor()
+        {
+            SkipWhitespace();
+            if (TryRead('+')) return ParseFactor();
+            if (TryRead('-')) return -ParseFactor();
+            if (TryRead('('))
+            {
+                var value = ParseExpression();
+                SkipWhitespace();
+                if (!TryRead(')')) throw new FormatException();
+                return value;
+            }
+
+            var start = _position;
+            while (_position < text.Length && (char.IsDigit(text[_position]) || text[_position] is '.' or ',')) _position++;
+            if (start == _position) throw new FormatException();
+            var token = text[start.._position].Replace(',', '.');
+            if (!decimal.TryParse(token, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var number))
+                throw new FormatException();
+            return number;
+        }
+
+        private bool TryRead(char character)
+        {
+            if (_position >= text.Length || text[_position] != character) return false;
+            _position++;
+            return true;
+        }
+
+        private void SkipWhitespace()
+        {
+            while (_position < text.Length && char.IsWhiteSpace(text[_position])) _position++;
+        }
+    }
 }
 
 public sealed class GuideViewModel : ObservableModel
@@ -801,6 +1060,7 @@ public sealed class GuideViewModel : ObservableModel
     private string _saveStatus = "Borrador local";
     private bool _isConfirmed;
     private bool _isSectionDiscountMode;
+    private bool _isIndividualPaymentMode;
     private bool _pricesCopiedFromMachos;
     private string _currentPage = "Guide";
     private string _salesSearchText = "";
@@ -837,6 +1097,7 @@ public sealed class GuideViewModel : ObservableModel
             _date = savedDraft.Date.ToDateTime(TimeOnly.MinValue);
             _isConfirmed = savedDraft.IsConfirmed;
             _isSectionDiscountMode = savedDraft.SectionDiscountMode;
+            _isIndividualPaymentMode = savedDraft.IndividualPaymentMode;
             _pricesCopiedFromMachos = savedDraft.PricesCopiedFromMachos;
             for (var index = 0; index < savedDraft.Galpones.Count; index++)
             {
@@ -861,9 +1122,7 @@ public sealed class GuideViewModel : ObservableModel
 
             foreach (var payment in savedDraft.Payments)
             {
-                var paymentViewModel = new PaymentViewModel { Method = payment.Method, Amount = payment.Amount };
-                paymentViewModel.Changed += (_, _) => MarkDirty();
-                Payments.Add(paymentViewModel);
+                AddPayment(PaymentViewModel.FromDraft(payment, PaymentMethods), save: false);
             }
         }
 
@@ -877,6 +1136,7 @@ public sealed class GuideViewModel : ObservableModel
     public ObservableCollection<AdjustmentViewModel> GeneralAdjustments { get; } = [];
     public ObservableCollection<DiscountTargetOption> DiscountTargets { get; } = [];
     public ObservableCollection<PaymentViewModel> Payments { get; } = [];
+    public ObservableCollection<PaymentViewModel> GeneralPayments { get; } = [];
     public ObservableCollection<ConfirmedGuideSummary> ConfirmedGuides { get; } = [];
     public ObservableCollection<ConfirmedGuideSummary> FilteredGuides { get; } = [];
     public ObservableCollection<CustomerSummary> CustomerSummaries { get; } = [];
@@ -945,7 +1205,7 @@ public sealed class GuideViewModel : ObservableModel
         "Orlando García", "Robert Carbajal", "Romell", "Aldo", "Granjas Amazónicas"
     ];
     public string[] PaymentMethods { get; } = ["Efectivo", "Yape", "BCP NC", "BCP Huevos", "Caja Ica"];
-    public string[] Sexes { get; } = ["Machos", "Hembras"];
+    public string[] Sexes { get; } = ["Machos", "Hembras", "Mixto"];
     public string GuideNumber { get => _guideNumber == "0" ? "" : _guideNumber; set { if (Set(ref _guideNumber, value)) MarkDirty(); } }
     public string CustomerName
     {
@@ -984,6 +1244,21 @@ public sealed class GuideViewModel : ObservableModel
     }
     public bool IsGeneralDiscountMode => !IsSectionDiscountMode;
     public string DiscountButtonText => IsSectionDiscountMode ? "General" : "Independiente";
+    public bool IsIndividualPaymentMode
+    {
+        get => _isIndividualPaymentMode;
+        set
+        {
+            if (!Set(ref _isIndividualPaymentMode, value)) return;
+            foreach (var payment in Payments.Where(item => item.IsIndividual != value).ToList())
+                RemovePaymentCollections(payment);
+            Notify(nameof(IsGeneralPaymentMode));
+            Notify(nameof(PaymentScopeButtonText));
+            MarkDirty();
+        }
+    }
+    public bool IsGeneralPaymentMode => !IsIndividualPaymentMode;
+    public string PaymentScopeButtonText => IsIndividualPaymentMode ? "General" : "Independiente";
     public bool HasGeneralBuche => GeneralAdjustments.Any(item => item.Type == "Buche");
     public bool HasGeneralReposition => GeneralAdjustments.Any(item => item.Type == "Reposición");
     public bool HasGeneralCargo => GeneralAdjustments.Any(item => item.Type == "Cargo");
@@ -999,7 +1274,7 @@ public sealed class GuideViewModel : ObservableModel
     public decimal GeneralAverage => GuideCalculator.GeneralAverage(ToDraft());
 
     internal WeightGroupViewModel? FindSection(Guid sectionId) =>
-        Galpones.SelectMany(galpon => galpon.MachoSections.Concat(galpon.HembraSections))
+        Galpones.SelectMany(galpon => galpon.SectionCards)
             .FirstOrDefault(section => section.SectionId == sectionId);
 
     private void HandleSectionPriceChanged(WeightGroupViewModel section)
@@ -1019,7 +1294,7 @@ public sealed class GuideViewModel : ObservableModel
     private void CopyMachosPriceToBlankCards(decimal pricePerKg)
     {
         _pricesCopiedFromMachos = true;
-        foreach (var section in Galpones.SelectMany(galpon => galpon.MachoSections.Concat(galpon.HembraSections)))
+        foreach (var section in Galpones.SelectMany(galpon => galpon.SectionCards))
             if (section.PricePerKg == 0) section.PricePerKg = pricePerKg;
         MarkDirty();
     }
@@ -1056,7 +1331,15 @@ public sealed class GuideViewModel : ObservableModel
 
     public void RemoveGalpon(GalponViewModel galpon)
     {
-        if (Galpones.Count <= 1 || !Galpones.Remove(galpon)) return;
+        if (Galpones.Count <= 1 || !Galpones.Contains(galpon)) return;
+        foreach (var section in galpon.SectionCards.ToList())
+        {
+            foreach (var adjustment in Adjustments.Where(item => item.IsIndividual && item.SectionId == section.SectionId).ToList())
+                RemoveAdjustmentCollections(adjustment);
+            foreach (var payment in section.SectionPayments.ToList())
+                RemovePaymentCollections(payment);
+        }
+        if (!Galpones.Remove(galpon)) return;
         RefreshGalponLayoutRows();
         RefreshGalponDeleteState();
         RefreshTotals();
@@ -1066,13 +1349,16 @@ public sealed class GuideViewModel : ObservableModel
     public void RemoveSection(WeightGroupViewModel section)
     {
         var galpon = Galpones.FirstOrDefault(item =>
-            item.MachoSections.Contains(section) || item.HembraSections.Contains(section));
+            item.SectionCards.Contains(section));
         if (galpon is null || !section.CanRemove) return;
 
         foreach (var adjustment in Adjustments
                      .Where(item => item.IsIndividual && item.SectionId == section.SectionId)
                      .ToList())
             RemoveAdjustmentCollections(adjustment);
+
+        foreach (var payment in section.SectionPayments.ToList())
+            RemovePaymentCollections(payment);
 
         if (!galpon.RemoveSection(section)) return;
         RefreshTotals();
@@ -1165,16 +1451,47 @@ public sealed class GuideViewModel : ObservableModel
     {
         Adjustments.Remove(adjustment);
         GeneralAdjustments.Remove(adjustment);
-        foreach (var section in Galpones.SelectMany(galpon => galpon.MachoSections.Concat(galpon.HembraSections)))
+        foreach (var section in Galpones.SelectMany(galpon => galpon.SectionCards))
             section.SectionDiscounts.Remove(adjustment);
     }
 
-    public void AddPayment()
+    public void AddPayment(WeightGroupViewModel? section = null)
     {
-        var payment = new PaymentViewModel();
+        var payment = new PaymentViewModel(PaymentMethods);
+        payment.SetScope(IsIndividualPaymentMode ? section : null);
+        AddPayment(payment, save: true);
+    }
+
+    private void AddPayment(PaymentViewModel payment, bool save)
+    {
         payment.Changed += (_, _) => MarkDirty();
         Payments.Add(payment);
+        if (payment.IsIndividual)
+        {
+            var section = FindSection(payment.SectionId);
+            if (section is not null)
+            {
+                payment.SetScope(section);
+                section.SectionPayments.Add(payment);
+            }
+        }
+        else
+            GeneralPayments.Add(payment);
+        if (save) MarkDirty();
+    }
+
+    public void RemovePayment(PaymentViewModel payment)
+    {
+        if (!Payments.Contains(payment)) return;
+        RemovePaymentCollections(payment);
         MarkDirty();
+    }
+
+    private void RemovePaymentCollections(PaymentViewModel payment)
+    {
+        Payments.Remove(payment);
+        GeneralPayments.Remove(payment);
+        FindSection(payment.SectionId)?.SectionPayments.Remove(payment);
     }
 
     public bool Confirm()
@@ -1221,11 +1538,13 @@ public sealed class GuideViewModel : ObservableModel
         _date = guide.Date.ToDateTime(TimeOnly.MinValue);
         _isConfirmed = true;
         _isSectionDiscountMode = guide.SectionDiscountMode;
+        _isIndividualPaymentMode = guide.IndividualPaymentMode;
         _pricesCopiedFromMachos = guide.PricesCopiedFromMachos;
 
         Adjustments.Clear();
         GeneralAdjustments.Clear();
         Payments.Clear();
+        GeneralPayments.Clear();
         Galpones.Clear();
         DiscountTargets.Clear();
 
@@ -1246,11 +1565,7 @@ public sealed class GuideViewModel : ObservableModel
         }
 
         foreach (var payment in guide.Payments)
-        {
-            var paymentViewModel = new PaymentViewModel { Method = payment.Method, Amount = payment.Amount };
-            paymentViewModel.Changed += (_, _) => MarkDirty();
-            Payments.Add(paymentViewModel);
-        }
+            AddPayment(PaymentViewModel.FromDraft(payment, PaymentMethods), save: false);
 
         Notify(nameof(GuideNumber));
         Notify(nameof(CustomerName));
@@ -1260,6 +1575,9 @@ public sealed class GuideViewModel : ObservableModel
         Notify(nameof(IsSectionDiscountMode));
         Notify(nameof(IsGeneralDiscountMode));
         Notify(nameof(DiscountButtonText));
+        Notify(nameof(IsIndividualPaymentMode));
+        Notify(nameof(IsGeneralPaymentMode));
+        Notify(nameof(PaymentScopeButtonText));
         RefreshTotals();
         SaveStatus = "Guía confirmada · guardada en esta PC";
         CurrentPage = "Guide";
@@ -1290,11 +1608,13 @@ public sealed class GuideViewModel : ObservableModel
         _date = DateTime.Today;
         _isConfirmed = false;
         _isSectionDiscountMode = false;
+        _isIndividualPaymentMode = false;
         _pricesCopiedFromMachos = false;
 
         Adjustments.Clear();
         GeneralAdjustments.Clear();
         Payments.Clear();
+        GeneralPayments.Clear();
         Galpones.Clear();
         DiscountTargets.Clear();
 
@@ -1306,6 +1626,9 @@ public sealed class GuideViewModel : ObservableModel
         Notify(nameof(IsSectionDiscountMode));
         Notify(nameof(IsGeneralDiscountMode));
         Notify(nameof(DiscountButtonText));
+        Notify(nameof(IsIndividualPaymentMode));
+        Notify(nameof(IsGeneralPaymentMode));
+        Notify(nameof(PaymentScopeButtonText));
 
         AddGalpon(new GalponViewModel(""), save: false);
         RefreshTotals();
@@ -1447,6 +1770,7 @@ public sealed class GuideViewModel : ObservableModel
         };
         galpon.MachoSections.CollectionChanged += (_, _) => RefreshDiscountTargets();
         galpon.HembraSections.CollectionChanged += (_, _) => RefreshDiscountTargets();
+        galpon.MixtoSections.CollectionChanged += (_, _) => RefreshDiscountTargets();
         Galpones.Add(galpon);
         RefreshGalponLayoutRows();
         RefreshDiscountTargets();
@@ -1462,7 +1786,7 @@ public sealed class GuideViewModel : ObservableModel
 
         foreach (var galpon in Galpones)
         {
-            var sectionCount = galpon.MachoSections.Count + galpon.HembraSections.Count;
+            var sectionCount = galpon.MachoSections.Count + galpon.HembraSections.Count + galpon.MixtoSections.Count;
             if (sectionCount == 1)
             {
                 if (pendingSingle is null)
@@ -1496,8 +1820,13 @@ public sealed class GuideViewModel : ObservableModel
         DiscountTargets.Clear();
         foreach (var galpon in Galpones)
         {
-            foreach (var section in galpon.MachoSections.Concat(galpon.HembraSections))
+            foreach (var section in galpon.SectionCards)
                 DiscountTargets.Add(new DiscountTargetOption(section.SectionId, galpon.Name, section.Sex, section.SectionTitle));
+        }
+        foreach (var payment in Payments.Where(item => item.IsIndividual))
+        {
+            var section = FindSection(payment.SectionId);
+            if (section is not null) payment.SetScope(section);
         }
         Notify(nameof(DiscountTargets));
     }
@@ -1516,7 +1845,7 @@ public sealed class GuideViewModel : ObservableModel
         Adjustments.Add(adjustment);
         if (adjustment.IsIndividual)
         {
-            var section = Galpones.SelectMany(galpon => galpon.MachoSections.Concat(galpon.HembraSections))
+            var section = Galpones.SelectMany(galpon => galpon.SectionCards)
                 .FirstOrDefault(item => item.SectionId == adjustment.SectionId);
             section?.SectionDiscounts.Add(adjustment);
         }
@@ -1547,7 +1876,7 @@ public sealed class GuideViewModel : ObservableModel
         foreach (var adjustment in Adjustments)
             adjustment.RefreshCalculatedAmount(guide);
 
-        foreach (var section in Galpones.SelectMany(galpon => galpon.MachoSections.Concat(galpon.HembraSections)))
+        foreach (var section in Galpones.SelectMany(galpon => galpon.SectionCards))
             section.RefreshSaleAmount(guide);
 
         Notify(nameof(SaleTotal));
@@ -1595,6 +1924,7 @@ public sealed class GuideViewModel : ObservableModel
         Adjustments = Adjustments.Select(item => item.ToDraft()).ToList(),
         Payments = Payments.Select(item => item.ToDraft()).ToList(),
         SectionDiscountMode = IsSectionDiscountMode,
+        IndividualPaymentMode = IsIndividualPaymentMode,
         PricesCopiedFromMachos = _pricesCopiedFromMachos,
         IsConfirmed = IsConfirmed
     };

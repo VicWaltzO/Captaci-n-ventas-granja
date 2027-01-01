@@ -73,6 +73,11 @@ public partial class MainWindow : Window
         ["FemaleGlowBrush"] = ("#9D5750", "#A8655C"),
         ["FemaleAddSectionSurfaceBrush"] = ("#F6ECEB", "#332725"),
         ["FemaleAddSectionAccentBrush"] = ("#B54D4B", "#E88A7D"),
+        ["MixtoHeaderBrush"] = ("#F0EAF7", "#30263A"),
+        ["MixtoAccentBrush"] = ("#7045A0", "#C59AEF"),
+        ["MixtoGlowBrush"] = ("#397045A0", "#3AC59AEF"),
+        ["MixtoAddSectionSurfaceBrush"] = ("#F0EAF7", "#30263A"),
+        ["MixtoAddSectionAccentBrush"] = ("#7045A0", "#C59AEF"),
         ["QuietButtonBrush"] = ("#F7F7F7", "#262626"),
         ["QuietButtonTextBrush"] = ("#454545", "#D5D5D5"),
         ["QuietButtonBorderBrush"] = ("#DADADA", "#3A3A3A"),
@@ -482,6 +487,11 @@ public partial class MainWindow : Window
         if (sender is Button { DataContext: GalponViewModel galpon }) galpon.AddSection("Hembras");
     }
 
+    private void AddMixtoSection_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: GalponViewModel galpon }) galpon.AddSection("Mixto");
+    }
+
     private void RemoveSection_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { DataContext: WeightGroupViewModel section })
@@ -533,7 +543,27 @@ public partial class MainWindow : Window
     {
         if (sender is Button { DataContext: AdjustmentViewModel adjustment }) _viewModel.RemoveAdjustment(adjustment);
     }
-    private void AddPayment_Click(object sender, RoutedEventArgs e) => _viewModel.AddPayment();
+    private void MovePaymentMode_Click(object sender, RoutedEventArgs e) =>
+        _viewModel.IsIndividualPaymentMode = !_viewModel.IsIndividualPaymentMode;
+
+    private void AddPayment_Click(object sender, RoutedEventArgs e) =>
+        _viewModel.AddPayment((sender as Button)?.DataContext as WeightGroupViewModel);
+
+    private void RemovePayment_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: PaymentViewModel payment }) _viewModel.RemovePayment(payment);
+    }
+
+    private void PaymentMethodToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (sender is not CheckBox checkBox ||
+            checkBox.DataContext is not PaymentMethodOption option ||
+            FindAncestor<ItemsControl>(checkBox)?.DataContext is not PaymentViewModel payment)
+            return;
+
+        if (checkBox.IsChecked == true) payment.SelectMethod(option.Method);
+        else if (option.Method == payment.Method) payment.RefreshMethodOptions();
+    }
 
     private void AddWeighingRow_Click(object sender, RoutedEventArgs e)
     {

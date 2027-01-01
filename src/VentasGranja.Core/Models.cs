@@ -10,6 +10,7 @@ public sealed class GuideDraft
     public List<AdjustmentDraft> Adjustments { get; set; } = [];
     public List<PaymentDraft> Payments { get; set; } = [];
     public bool SectionDiscountMode { get; set; }
+    public bool IndividualPaymentMode { get; set; }
     public bool PricesCopiedFromMachos { get; set; }
     public bool IsConfirmed { get; set; }
 }
@@ -21,6 +22,8 @@ public sealed class GalponDraft
     public SexWeightDraft Hembras { get; set; } = new();
     public List<SexWeightDraft> MachoSections { get; set; } = [];
     public List<SexWeightDraft> HembraSections { get; set; } = [];
+    public SexWeightDraft Mixtos { get; set; } = new();
+    public List<SexWeightDraft> MixtoSections { get; set; } = [];
     public bool HasExplicitSections { get; set; }
 }
 
@@ -70,6 +73,11 @@ public sealed class PaymentDraft
 {
     public string Method { get; set; } = "Efectivo";
     public decimal Amount { get; set; }
+    public string AmountExpression { get; set; } = "";
+    public bool IsIndividual { get; set; }
+    public string Galpon { get; set; } = "";
+    public string Sex { get; set; } = "";
+    public Guid SectionId { get; set; }
 }
 
 public static class GuideCalculator
@@ -80,13 +88,12 @@ public static class GuideCalculator
     public static decimal LotSaleAmount(SexWeightDraft weight) => NetWeight(weight) * weight.PricePerKg;
 
     public static decimal SaleTotal(GuideDraft guide) => guide.Galpones.Sum(galpon =>
-        Sections(galpon, "Machos").Concat(Sections(galpon, "Hembras"))
-            .Sum(section => NetWeight(section) * section.PricePerKg));
+        AllSections(galpon).Sum(section => NetWeight(section) * section.PricePerKg));
 
     public static decimal SectionSaleAmount(GuideDraft guide, Guid sectionId)
     {
         var section = guide.Galpones
-            .SelectMany(galpon => Sections(galpon, "Machos").Concat(Sections(galpon, "Hembras")))
+            .SelectMany(AllSections)
             .FirstOrDefault(item => item.SectionId == sectionId);
         if (section is null) return 0;
 
@@ -106,7 +113,7 @@ public static class GuideCalculator
     public static decimal GeneralAverage(GuideDraft guide)
     {
         var values = guide.Galpones
-            .SelectMany(galpon => Sections(galpon, "Machos").Concat(Sections(galpon, "Hembras")))
+            .SelectMany(AllSections)
             .SelectMany(PromValues)
             .ToList();
         var birdCount = values.Sum(value => value.BirdCount);
@@ -160,18 +167,33 @@ public static class GuideCalculator
     }
 
     public static decimal TotalNet(GuideDraft guide) => guide.Galpones.Sum(galpon =>
-        Sections(galpon, "Machos").Concat(Sections(galpon, "Hembras")).Sum(NetWeight));
+        AllSections(galpon).Sum(NetWeight));
 
     public static int TotalBirds(GuideDraft guide) => guide.Galpones.Sum(galpon =>
-        Sections(galpon, "Machos").Concat(Sections(galpon, "Hembras"))
-            .Sum(section => section.TotalBirdsOverride ?? section.TotalBaskets * section.BirdsPerBasket));
+        AllSections(galpon).Sum(section => section.TotalBirdsOverride ?? section.TotalBaskets * section.BirdsPerBasket));
+
+    private static IEnumerable<SexWeightDraft> AllSections(GalponDraft galpon) =>
+        Sections(galpon, "Machos")
+            .Concat(Sections(galpon, "Hembras"))
+            .Concat(Sections(galpon, "Mixto"));
 
     private static IEnumerable<SexWeightDraft> Sections(GalponDraft galpon, string sex)
     {
-        var sections = sex == "Machos" ? galpon.MachoSections : galpon.HembraSections;
+        var sections = sex switch
+        {
+            "Machos" => galpon.MachoSections,
+            "Hembras" => galpon.HembraSections,
+            "Mixto" => galpon.MixtoSections,
+            _ => []
+        };
         if (galpon.HasExplicitSections) return sections;
         if (sections.Count > 0) return sections;
-        return [sex == "Machos" ? galpon.Machos : galpon.Hembras];
+        return [sex switch
+        {
+            "Machos" => galpon.Machos,
+            "Hembras" => galpon.Hembras,
+            _ => galpon.Mixtos
+        }];
     }
 
     private static IEnumerable<(decimal Average, int BirdCount)> PromValues(SexWeightDraft section)
