@@ -156,6 +156,7 @@ public sealed class WeightGroupViewModel : ObservableModel
 {
     private decimal _pricePerKg;
     private decimal _saleAmount;
+    private decimal _allocatedGeneralPayments;
     private int _totalBaskets;
     private int _birdsPerBasket = 8;
     private int? _totalBirdsOverride;
@@ -249,6 +250,9 @@ public sealed class WeightGroupViewModel : ObservableModel
     public decimal TareTotal => Taras.Sum(item => item.WeightKg);
     public decimal NetWeight => GuideCalculator.NetWeight(ToDraft());
     public decimal SaleAmount => _saleAmount;
+    public decimal CardPaymentTotal => PaymentGroup.Entries.Sum(payment => payment.Amount) + _allocatedGeneralPayments;
+    public decimal CardBalance => SaleAmount - CardPaymentTotal;
+    public string CardBalanceSummaryText => $"S/ {CardBalance:N2}";
     public int BirdTotal => Taras.Sum(item => item.Birds);
     public decimal GeneralAverage
     {
@@ -277,6 +281,18 @@ public sealed class WeightGroupViewModel : ObservableModel
         _saleAmount = saleAmount;
         Notify(nameof(SaleAmount));
         Notify(nameof(SaleSummaryText));
+        Notify(nameof(CardBalance));
+        Notify(nameof(CardBalanceSummaryText));
+    }
+
+    internal void RefreshPaymentSummary(decimal allocatedGeneralPayments)
+    {
+        if (_allocatedGeneralPayments != allocatedGeneralPayments)
+            _allocatedGeneralPayments = allocatedGeneralPayments;
+
+        Notify(nameof(CardPaymentTotal));
+        Notify(nameof(CardBalance));
+        Notify(nameof(CardBalanceSummaryText));
     }
 
     internal void SetSectionNumber(int sectionNumber)
@@ -1916,8 +1932,19 @@ public sealed class GuideViewModel : ObservableModel
         foreach (var adjustment in Adjustments)
             adjustment.RefreshCalculatedAmount(guide);
 
-        foreach (var section in Galpones.SelectMany(galpon => galpon.SectionCards))
+        var sections = Galpones.SelectMany(galpon => galpon.SectionCards).ToList();
+        foreach (var section in sections)
             section.RefreshSaleAmount(guide);
+
+        var positiveSectionSales = sections.Sum(section => Math.Max(0, section.SaleAmount));
+        var generalPaymentTotal = GeneralPaymentGroup.Entries.Sum(payment => payment.Amount);
+        foreach (var section in sections)
+        {
+            var paymentShare = positiveSectionSales <= 0
+                ? 0
+                : generalPaymentTotal * Math.Max(0, section.SaleAmount) / positiveSectionSales;
+            section.RefreshPaymentSummary(paymentShare);
+        }
 
         Notify(nameof(SaleTotal));
         Notify(nameof(AdjustmentTotal));
