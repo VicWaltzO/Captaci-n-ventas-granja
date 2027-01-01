@@ -245,9 +245,9 @@ public sealed class WeightGroupViewModel : ObservableModel
                 : validRows.Sum(item => item.Prom!.Value * item.BirdCount) / birdCount;
         }
     }
-    public string TareSummaryText => TareTotal == 0 ? string.Empty : $"{TareTotal:N1} kg";
-    public string GrossSummaryText => GrossTotal == 0 ? string.Empty : $"{GrossTotal:N1} kg";
-    public string NetSummaryText => NetWeight == 0 ? string.Empty : $"{NetWeight:N1} kg";
+    public string TareSummaryText => TareTotal == 0 ? string.Empty : $"{TareTotal:N1}";
+    public string GrossSummaryText => GrossTotal == 0 ? string.Empty : $"{GrossTotal:N1}";
+    public string NetSummaryText => NetWeight == 0 ? string.Empty : $"{NetWeight:N1}";
     public string AverageSummaryText => GeneralAverage == 0 ? string.Empty : $"{GeneralAverage:N1} kg/ave";
     public string SaleSummaryText => SaleAmount == 0 ? string.Empty : $"S/ {SaleAmount:N2}";
 
@@ -547,14 +547,26 @@ public sealed class GalponViewModel : ObservableModel
     public static GalponViewModel FromDraft(GalponDraft draft)
     {
         var viewModel = new GalponViewModel(draft.Name);
-        viewModel.LoadSections("Machos", draft.HasExplicitSections || draft.MachoSections.Count > 0
-            ? draft.MachoSections
-            : [draft.Machos]);
-        viewModel.LoadSections("Hembras", draft.HasExplicitSections || draft.HembraSections.Count > 0
-            ? draft.HembraSections
-            : [draft.Hembras]);
+        if (draft.HasExplicitSections || draft.MachoSections.Count > 0)
+            viewModel.LoadSections("Machos", draft.MachoSections);
+        else if (HasLegacySectionData(draft.Machos))
+            viewModel.LoadSections("Machos", [draft.Machos]);
+
+        if (draft.HasExplicitSections || draft.HembraSections.Count > 0)
+            viewModel.LoadSections("Hembras", draft.HembraSections);
+        else if (HasLegacySectionData(draft.Hembras))
+            viewModel.LoadSections("Hembras", [draft.Hembras]);
+
         return viewModel;
     }
+
+    private static bool HasLegacySectionData(SexWeightDraft draft) =>
+        draft.PricePerKg != 0 ||
+        draft.TotalBaskets != 0 ||
+        draft.BirdsPerBasket != 8 ||
+        draft.TotalBirdsOverride.HasValue ||
+        draft.Taras.Any(row => row.WeightKg != 0 || row.Birds != 0) ||
+        draft.Tandas.Any(row => row.BasketCount != 5 || row.GrossKg != 0);
 
     public GalponDraft ToDraft() => new()
     {

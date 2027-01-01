@@ -42,6 +42,8 @@ El color identifica estado, sección activa o acción. Las superficies permanece
 - Campos y controles compactos, con esquinas de 4 px y borde fino.
 - Separadores horizontales para estructurar listados y secciones.
 - Las tablas priorizan alineación de encabezados y valores; los valores numéricos usan numerales tabulares.
+- En cada tarjeta, Jabas y Aves/jaba llevan el nombre sobre el campo; Total aves queda alineado al extremo derecho. Los totales de peso no repiten `kg`; el promedio general conserva `kg/ave`.
+- Una guía nueva empieza con los selectores de galpón y sin tarjetas de sexo. Las secciones aparecen cuando el operador pulsa `+ Macho` o `+ Hembra`; los datos existentes de guías antiguas se conservan al cargarlas.
 - Machos y Hembras usan acentos turquesa y coral suaves, respectivamente.
 - Las filas activas y enfocadas se distinguen con el estado de selección o foco, sin aumentar el peso de todos los bordes.
 - El botón primario de confirmar pesaje mantiene un acento verde; el resto de acciones utiliza controles discretos.
