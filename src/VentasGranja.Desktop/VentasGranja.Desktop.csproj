@@ -29,7 +29,7 @@
   <ItemGroup>
     <Resource Include="Assets\Brand\huevos-ventas.ico" />
     <Resource Include="Assets\Brand\huevos-logo.png" />
-    <Resource Include="Assets\Brand\huevos-imagotipo.png" />
+    <Resource Include="Assets\Brand\huevos-app-icon.png" />
     <Resource Include="Assets\Brand\huevos-wordmark.png" />
   </ItemGroup>
 
