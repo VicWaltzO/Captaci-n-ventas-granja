@@ -123,6 +123,32 @@ public partial class MainWindow : Window
         Closed += (_, _) => _viewModel.FlushSave();
     }
 
+    private void WindowMinimize_Click(object sender, RoutedEventArgs e)
+    {
+        WindowState = WindowState.Minimized;
+    }
+
+    private void WindowMaximize_Click(object sender, RoutedEventArgs e)
+    {
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    }
+
+    private void WindowClose_Click(object sender, RoutedEventArgs e)
+    {
+        Close();
+    }
+
+    private void Window_StateChanged(object? sender, EventArgs e)
+    {
+        if (WindowMaximizeGlyph is null || WindowMaximizeButton is null) return;
+
+        var isMaximized = WindowState == WindowState.Maximized;
+        WindowMaximizeGlyph.Data = Geometry.Parse(isMaximized
+            ? "M7,9 H17 V19 H7 Z M9,7 V5 H19 V15 H17"
+            : "M5,5 H19 V19 H5 Z");
+        WindowMaximizeButton.ToolTip = isMaximized ? "Restaurar" : "Maximizar";
+    }
+
     private void Window_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
         if (!_viewModel.IsGuidePage) return;
