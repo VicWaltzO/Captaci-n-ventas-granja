@@ -8,6 +8,7 @@ namespace VentasGranja.Desktop.Views;
 public enum AnalyticsChartMode
 {
     Columns,
+    GroupedColumns,
     Bars
 }
 
@@ -60,6 +61,8 @@ public sealed class AnalyticsChart : FrameworkElement
 
         if (Mode == AnalyticsChartMode.Columns)
             DrawColumns(drawingContext);
+        else if (Mode == AnalyticsChartMode.GroupedColumns)
+            DrawGroupedColumns(drawingContext);
         else
             DrawBars(drawingContext);
     }
@@ -130,6 +133,47 @@ public sealed class AnalyticsChart : FrameworkElement
 
             DrawText(context, point.DisplayValue, ActualWidth - valueWidth, labelY, valueWidth, 7.5, LabelBrush, rightAligned: true);
         }
+    }
+
+    private void DrawGroupedColumns(DrawingContext context)
+    {
+        var top = 18d;
+        var bottom = ActualHeight - 25;
+        var plotHeight = Math.Max(1, bottom - top);
+        var plotWidth = Math.Max(1, ActualWidth - 12);
+        var maximum = Math.Max(1, Points.Max(point => Math.Max(point.Value, point.SecondaryValue)));
+
+        for (var row = 0; row <= 3; row++)
+        {
+            var y = top + plotHeight * row / 3;
+            context.DrawLine(new Pen(AxisBrush, 0.55), new Point(7, y), new Point(ActualWidth - 5, y));
+        }
+
+        var cellWidth = plotWidth / Points.Count;
+        var pairWidth = Math.Clamp(cellWidth * 0.58, 12, 46);
+        var barWidth = Math.Max(4, (pairWidth - 3) / 2);
+        for (var index = 0; index < Points.Count; index++)
+        {
+            var point = Points[index];
+            var center = 7 + index * cellWidth + cellWidth / 2;
+            DrawGroupedColumn(context, point.Value, maximum, center - pairWidth / 2, barWidth, plotHeight, bottom, top, point.Color, cellWidth);
+            DrawGroupedColumn(context, point.SecondaryValue, maximum, center - pairWidth / 2 + barWidth + 3, barWidth, plotHeight, bottom, top, point.SecondaryColor, cellWidth);
+            DrawText(context, point.Label, center, bottom + 6, Math.Max(cellWidth - 2, 20), 8, LabelBrush, centered: true);
+        }
+    }
+
+    private void DrawGroupedColumn(
+        DrawingContext context, decimal value, decimal maximum, double x, double width,
+        double plotHeight, double bottom, double top, Color color, double cellWidth)
+    {
+        var height = value <= 0 ? 0 : plotHeight * (double)(value / maximum);
+        var y = bottom - height;
+        if (height <= 0.5) return;
+
+        var bar = new SolidColorBrush(color);
+        bar.Freeze();
+        context.DrawRoundedRectangle(bar, null, new Rect(x, y, width, height), 2, 2);
+        DrawText(context, Compact(value), x + width / 2, Math.Max(0, y - 14), Math.Max(cellWidth / 2 - 1, 18), 6.6, LabelBrush, centered: true);
     }
 
     private void DrawText(DrawingContext context, string text, double x, double y, double maxWidth, double size, Brush brush, bool centered = false, bool rightAligned = false)
