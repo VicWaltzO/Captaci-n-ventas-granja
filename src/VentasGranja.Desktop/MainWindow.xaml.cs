@@ -15,6 +15,7 @@ using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Microsoft.Win32;
 using VentasGranja.Desktop.Persistence;
+using VentasGranja.Desktop.Services;
 using VentasGranja.Desktop.ViewModels;
 
 namespace VentasGranja.Desktop;
@@ -117,6 +118,7 @@ public partial class MainWindow : Window
         DataContext = _viewModel;
         SalesPageView.EditGuideRequested += SalesPage_EditGuideRequested;
         SalesPageView.DeleteGuideRequested += SalesPage_DeleteGuideRequested;
+        SalesPageView.ExportGuideRequested += SalesPage_ExportGuideRequested;
         _calendarMonth = new DateTime(_viewModel.Date.Year, _viewModel.Date.Month, 1);
         ApplyTheme(_database.LoadDarkMode());
         Loaded += (_, _) => SizeToActiveMonitor();
@@ -350,6 +352,51 @@ public partial class MainWindow : Window
         _calendarMonth = new DateTime(_viewModel.Date.Year, _viewModel.Date.Month, 1);
         GuideContentScrollViewer.ScrollToTop();
         UpdateNavigationState();
+    }
+
+    private void SalesPage_ExportGuideRequested(ConfirmedGuideSummary guide)
+    {
+        var fullGuide = _database.LoadConfirmedGuide(guide.Id);
+        if (fullGuide is null)
+        {
+            new AlertWindow("No se pudo exportar la guía", "El registro ya no está disponible. Actualiza la lista e inténtalo de nuevo.", _isDarkMode)
+            {
+                Owner = this
+            }.ShowDialog();
+            return;
+        }
+
+        var safeCustomer = string.Concat(fullGuide.CustomerName.Select(character =>
+            System.IO.Path.GetInvalidFileNameChars().Contains(character) ? '-' : character));
+        var dialog = new SaveFileDialog
+        {
+            Title = "Guardar resumen de venta en PDF",
+            Filter = "Documento PDF (*.pdf)|*.pdf",
+            DefaultExt = ".pdf",
+            AddExtension = true,
+            CheckPathExists = true,
+            OverwritePrompt = true,
+            FileName = $"Guia-{fullGuide.GuideNumber}-{safeCustomer}-{fullGuide.Date:yyyyMMdd}.pdf",
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
+        };
+
+        if (dialog.ShowDialog(this) != true) return;
+
+        try
+        {
+            ClientSalePdfExporter.Export(fullGuide, dialog.FileName);
+            new AlertWindow("PDF listo", $"Se guardó el resumen de la guía {fullGuide.GuideNumber} en:\n{dialog.FileName}", _isDarkMode, isSuccess: true)
+            {
+                Owner = this
+            }.ShowDialog();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
+        {
+            new AlertWindow("No se pudo crear el PDF", exception.Message, _isDarkMode)
+            {
+                Owner = this
+            }.ShowDialog();
+        }
     }
 
     private void SalesPage_DeleteGuideRequested(ConfirmedGuideSummary guide)

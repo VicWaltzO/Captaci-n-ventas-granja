@@ -9,6 +9,7 @@ public partial class SalesPage : UserControl
 
     public event Action<ConfirmedGuideSummary>? EditGuideRequested;
     public event Action<ConfirmedGuideSummary>? DeleteGuideRequested;
+    public event Action<ConfirmedGuideSummary>? ExportGuideRequested;
 
     private void EditGuide_Click(object sender, System.Windows.RoutedEventArgs e)
     {
@@ -20,5 +21,11 @@ public partial class SalesPage : UserControl
     {
         if (sender is Button { DataContext: ConfirmedGuideSummary guide })
             DeleteGuideRequested?.Invoke(guide);
+    }
+
+    private void ExportGuide_Click(object sender, System.Windows.RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: ConfirmedGuideSummary guide })
+            ExportGuideRequested?.Invoke(guide);
     }
 }
