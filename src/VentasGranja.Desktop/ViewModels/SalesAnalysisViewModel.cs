@@ -25,6 +25,7 @@ public sealed class SalesAnalysisViewModel : INotifyPropertyChanged
     private string _selectedPeriodKey = "12m";
     private string _selectedGalponName = "*";
     private bool _autoPeriodToGalpon;
+    private AnalysisCampaignOption? _selectedCampaign;
     private bool _rangeInitialized;
     private DateTime? _rangeStartDate;
     private DateTime? _rangeEndDate;
@@ -35,6 +36,7 @@ public sealed class SalesAnalysisViewModel : INotifyPropertyChanged
     private IReadOnlyList<SalesAnalysisPoint> _customerPoints = [];
     private IReadOnlyList<SalesAnalysisPoint> _galponAveragePoints = [];
     private IReadOnlyList<SalesAnalysisPoint> _discountTrendPoints = [];
+    private IReadOnlyList<SalesAnalysisPoint> _paymentMethodPoints = [];
 
     public SalesAnalysisViewModel(LocalDatabase database)
     {
@@ -75,6 +77,7 @@ public sealed class SalesAnalysisViewModel : INotifyPropertyChanged
             if (_selectedPeriodKey != "range" && _autoPeriodToGalpon)
             {
                 _autoPeriodToGalpon = false;
+                _selectedCampaign = null;
                 Notify(nameof(AutoPeriodToGalpon));
                 Notify(nameof(CampaignStatusText));
             }
@@ -91,14 +94,12 @@ public sealed class SalesAnalysisViewModel : INotifyPropertyChanged
         {
             if (string.Equals(_selectedGalponName, value, StringComparison.Ordinal)) return;
             _selectedGalponName = value ?? "*";
+            _selectedCampaign = null;
+            _autoPeriodToGalpon = false;
             Notify();
             Notify(nameof(HasSpecificGalpon));
-            if (!HasSpecificGalpon && _autoPeriodToGalpon)
-            {
-                _autoPeriodToGalpon = false;
-                Notify(nameof(AutoPeriodToGalpon));
-            }
-            if (_autoPeriodToGalpon) UpdateRangeToGalponHistory();
+            Notify(nameof(AutoPeriodToGalpon));
+            Notify(nameof(CampaignStatusText));
             Recalculate();
         }
     }
@@ -110,9 +111,9 @@ public sealed class SalesAnalysisViewModel : INotifyPropertyChanged
         {
             if (_autoPeriodToGalpon == value) return;
             _autoPeriodToGalpon = value;
+            if (!value) _selectedCampaign = null;
             Notify();
-            if (value && HasSpecificGalpon) UpdateRangeToGalponHistory();
-            Recalculate();
+            Notify(nameof(CampaignStatusText));
         }
     }
 
@@ -148,6 +149,7 @@ public sealed class SalesAnalysisViewModel : INotifyPropertyChanged
         guide.Galpones.Any(galpon => string.Equals(galpon.Name, _selectedGalponName, StringComparison.OrdinalIgnoreCase)));
     public bool HasAverageData => GalponAveragePoints.Count > 0;
     public bool HasDiscountData => DiscountTrendPoints.Any(point => point.Value > 0 || point.SecondaryValue > 0);
+    public bool HasPaymentData => PaymentMethodPoints.Any(point => point.Value > 0);
 
     public string EmptyMessage => _allGuides.Count == 0
         ? "Aún no hay guías confirmadas para analizar."
@@ -162,8 +164,9 @@ public sealed class SalesAnalysisViewModel : INotifyPropertyChanged
         : "No hay pesadas válidas por galpón en este intervalo.";
 
     public string DiscountEmptyMessage => "No se registraron descuentos de Buche o Reposición en este intervalo.";
-    public string CampaignStatusText => _autoPeriodToGalpon && HasSpecificGalpon && TryGetRange(out var start, out var end)
-        ? $"Campaña de {_selectedGalponName}: {start.ToDateTime(TimeOnly.MinValue).ToString("dd MMM yyyy", Spanish)} – {end.ToDateTime(TimeOnly.MinValue).ToString("dd MMM yyyy", Spanish)}"
+    public string PaymentEmptyMessage => "No se registraron pagos en este intervalo.";
+    public string CampaignStatusText => _autoPeriodToGalpon && _selectedCampaign is { } campaign
+        ? $"{campaign.GalponName} · {campaign.Label} · {campaign.GuideCount:N0} guías"
         : "";
     public string SalesTotalText => Money(_periodGuides.Sum(guide => SaleForSelection(guide, _selectedGalponName)));
     public string NetWeightText => $"{_periodGuides.Sum(guide => NetForSelection(guide, _selectedGalponName)):N1} kg";
@@ -173,6 +176,7 @@ public sealed class SalesAnalysisViewModel : INotifyPropertyChanged
     public double AverageChartHeight => Math.Max(170, GalponAveragePoints.Count * 24d + 28);
     public string BucheDiscountTotalText => Money(DiscountTrendPoints.Sum(point => point.Value));
     public string RepositionDiscountTotalText => Money(DiscountTrendPoints.Sum(point => point.SecondaryValue));
+    public string PaymentTotalText => Money(PaymentMethodPoints.Sum(point => point.Value));
 
     public string TimelineCaption => _selectedPeriodKey switch
     {
@@ -191,6 +195,7 @@ public sealed class SalesAnalysisViewModel : INotifyPropertyChanged
     public string CustomerAccessibility => ChartAccessibility("Clientes principales", CustomerPoints);
     public string GalponAverageAccessibility => ChartAccessibility("Promedio de peso por galpón", GalponAveragePoints);
     public string DiscountTrendAccessibility => DiscountAccessibility(DiscountTrendPoints);
+    public string PaymentMethodAccessibility => ChartAccessibility("Pagos por método", PaymentMethodPoints);
 
     public IReadOnlyList<SalesAnalysisPoint> TimelinePoints
     {
@@ -220,6 +225,64 @@ public sealed class SalesAnalysisViewModel : INotifyPropertyChanged
     {
         get => _discountTrendPoints;
         private set { _discountTrendPoints = value; Notify(); }
+    }
+
+    public IReadOnlyList<SalesAnalysisPoint> PaymentMethodPoints
+    {
+        get => _paymentMethodPoints;
+        private set { _paymentMethodPoints = value; Notify(); }
+    }
+
+    public IReadOnlyList<AnalysisCampaignOption> GetCampaignOptions()
+    {
+        if (!HasSpecificGalpon) return [];
+
+        var dates = _allGuides
+            .Where(guide => guide.Galpones.Any(galpon => string.Equals(galpon.Name, _selectedGalponName, StringComparison.OrdinalIgnoreCase)))
+            .Where(guide => SaleForSelection(guide, _selectedGalponName) > 0 ||
+                            NetForSelection(guide, _selectedGalponName) > 0 ||
+                            BirdsForSelection(guide, _selectedGalponName) > 0)
+            .Select(guide => guide.Date)
+            .Distinct()
+            .OrderBy(date => date)
+            .ToList();
+
+        if (dates.Count == 0) return [];
+
+        var campaigns = new List<List<DateOnly>> { new() { dates[0] } };
+        for (var index = 1; index < dates.Count; index++)
+        {
+            if (dates[index].DayNumber - dates[index - 1].DayNumber > 14)
+                campaigns.Add([]);
+            campaigns[^1].Add(dates[index]);
+        }
+
+        return campaigns.Select(days => new AnalysisCampaignOption(
+                _selectedGalponName,
+                days[0],
+                days[^1],
+                _allGuides.Count(guide => guide.Date >= days[0] && guide.Date <= days[^1] &&
+                    guide.Galpones.Any(galpon => string.Equals(galpon.Name, _selectedGalponName, StringComparison.OrdinalIgnoreCase)))))
+            .OrderByDescending(campaign => campaign.StartDate)
+            .ToList();
+    }
+
+    public void SelectCampaign(AnalysisCampaignOption campaign)
+    {
+        if (!HasSpecificGalpon || !string.Equals(campaign.GalponName, _selectedGalponName, StringComparison.OrdinalIgnoreCase)) return;
+
+        _selectedCampaign = campaign;
+        _autoPeriodToGalpon = true;
+        _rangeStartDate = campaign.StartDate.ToDateTime(TimeOnly.MinValue);
+        _rangeEndDate = campaign.EndDate.ToDateTime(TimeOnly.MinValue);
+        _selectedPeriodKey = "range";
+        Notify(nameof(AutoPeriodToGalpon));
+        Notify(nameof(RangeStartDate));
+        Notify(nameof(RangeEndDate));
+        Notify(nameof(SelectedPeriodKey));
+        Notify(nameof(IsCustomPeriod));
+        Notify(nameof(CampaignStatusText));
+        Recalculate();
     }
 
     public void Refresh()
@@ -285,13 +348,16 @@ public sealed class SalesAnalysisViewModel : INotifyPropertyChanged
             hasPeriodRange ? periodStart : null,
             hasPeriodRange ? periodEnd : null,
             _selectedGalponName);
+        PaymentMethodPoints = BuildPaymentMethods(_periodGuides, _selectedGalponName);
 
         Notify(nameof(HasData));
         Notify(nameof(HasAverageData));
         Notify(nameof(HasDiscountData));
+        Notify(nameof(HasPaymentData));
         Notify(nameof(EmptyMessage));
         Notify(nameof(AverageEmptyMessage));
         Notify(nameof(DiscountEmptyMessage));
+        Notify(nameof(PaymentEmptyMessage));
         Notify(nameof(CampaignStatusText));
         Notify(nameof(SalesTotalText));
         Notify(nameof(NetWeightText));
@@ -302,12 +368,14 @@ public sealed class SalesAnalysisViewModel : INotifyPropertyChanged
         Notify(nameof(AverageChartHeight));
         Notify(nameof(BucheDiscountTotalText));
         Notify(nameof(RepositionDiscountTotalText));
+        Notify(nameof(PaymentTotalText));
         Notify(nameof(TimelineCaption));
         Notify(nameof(TimelineAccessibility));
         Notify(nameof(CategoryAccessibility));
         Notify(nameof(CustomerAccessibility));
         Notify(nameof(GalponAverageAccessibility));
         Notify(nameof(DiscountTrendAccessibility));
+        Notify(nameof(PaymentMethodAccessibility));
     }
 
     private bool TryGetRange(out DateOnly start, out DateOnly end)
@@ -332,35 +400,8 @@ public sealed class SalesAnalysisViewModel : INotifyPropertyChanged
     {
         if (!_autoPeriodToGalpon) return;
         _autoPeriodToGalpon = false;
+        _selectedCampaign = null;
         Notify(nameof(AutoPeriodToGalpon));
-        Notify(nameof(CampaignStatusText));
-    }
-
-    private void UpdateRangeToGalponHistory()
-    {
-        var dates = _allGuides
-            .Where(guide => guide.Galpones.Any(galpon => string.Equals(galpon.Name, _selectedGalponName, StringComparison.OrdinalIgnoreCase)))
-            .Where(guide => BirdsForSelection(guide, _selectedGalponName) > 0 || NetForSelection(guide, _selectedGalponName) > 0)
-            .Select(guide => guide.Date)
-            .ToList();
-        if (dates.Count == 0)
-        {
-            _autoPeriodToGalpon = false;
-            Notify(nameof(AutoPeriodToGalpon));
-            Notify(nameof(CampaignStatusText));
-            return;
-        }
-
-        _rangeStartDate = dates.Min().ToDateTime(TimeOnly.MinValue);
-        _rangeEndDate = dates.Max().ToDateTime(TimeOnly.MinValue);
-        Notify(nameof(RangeStartDate));
-        Notify(nameof(RangeEndDate));
-        if (_selectedPeriodKey != "range")
-        {
-            _selectedPeriodKey = "range";
-            Notify(nameof(SelectedPeriodKey));
-            Notify(nameof(IsCustomPeriod));
-        }
         Notify(nameof(CampaignStatusText));
     }
 
@@ -375,8 +416,8 @@ public sealed class SalesAnalysisViewModel : INotifyPropertyChanged
                 {
                     var start = firstDay.AddDays(index * 6);
                     var end = index == 4 ? today : start.AddDays(5);
-                    var value = guides.Where(guide => guide.Date >= start && guide.Date <= end).Sum(guide => SaleForSelection(guide, selectedGalpon));
-                    return Point($"{start.Day:00}–{end.Day:00}", value, Money(value), Color.FromRgb(81, 157, 191));
+                    var bucketGuides = guides.Where(guide => guide.Date >= start && guide.Date <= end).ToList();
+                    return TimelinePoint($"{start.Day:00}–{end.Day:00}", bucketGuides, selectedGalpon);
                 })
                 .ToList();
         }
@@ -389,8 +430,8 @@ public sealed class SalesAnalysisViewModel : INotifyPropertyChanged
                 {
                     var start = firstMonth.AddMonths(index);
                     var end = start.AddMonths(1).AddDays(-1);
-                    var value = guides.Where(guide => guide.Date >= start && guide.Date <= end).Sum(guide => SaleForSelection(guide, selectedGalpon));
-                    return Point(start.ToDateTime(TimeOnly.MinValue).ToString("MMM", Spanish).ToLowerInvariant(), value, Money(value), Color.FromRgb(81, 157, 191));
+                    var bucketGuides = guides.Where(guide => guide.Date >= start && guide.Date <= end).ToList();
+                    return TimelinePoint(start.ToDateTime(TimeOnly.MinValue).ToString("MMM", Spanish).ToLowerInvariant(), bucketGuides, selectedGalpon);
                 })
                 .ToList();
         }
@@ -407,8 +448,8 @@ public sealed class SalesAnalysisViewModel : INotifyPropertyChanged
                     {
                         var start = firstMonth.AddMonths(index);
                         var end = start.AddMonths(1).AddDays(-1);
-                        var value = guides.Where(guide => guide.Date >= start && guide.Date <= end).Sum(guide => SaleForSelection(guide, selectedGalpon));
-                        return Point(start.ToDateTime(TimeOnly.MinValue).ToString("MMM yy", Spanish).ToLowerInvariant(), value, Money(value), Color.FromRgb(81, 157, 191));
+                        var bucketGuides = guides.Where(guide => guide.Date >= start && guide.Date <= end).ToList();
+                        return TimelinePoint(start.ToDateTime(TimeOnly.MinValue).ToString("MMM yy", Spanish).ToLowerInvariant(), bucketGuides, selectedGalpon);
                     })
                     .ToList();
             }
@@ -418,8 +459,8 @@ public sealed class SalesAnalysisViewModel : INotifyPropertyChanged
                 {
                     var start = new DateOnly(year, 1, 1);
                     var end = new DateOnly(year, 12, 31);
-                    var value = guides.Where(guide => guide.Date >= start && guide.Date <= end).Sum(guide => SaleForSelection(guide, selectedGalpon));
-                    return Point(year.ToString(CultureInfo.InvariantCulture), value, Money(value), Color.FromRgb(81, 157, 191));
+                    var bucketGuides = guides.Where(guide => guide.Date >= start && guide.Date <= end).ToList();
+                    return TimelinePoint(year.ToString(CultureInfo.InvariantCulture), bucketGuides, selectedGalpon);
                 })
                 .ToList();
         }
@@ -428,7 +469,7 @@ public sealed class SalesAnalysisViewModel : INotifyPropertyChanged
         {
             var firstMonth = new DateOnly(today.Year, today.Month, 1).AddMonths(-11);
             return Enumerable.Range(0, 12)
-                .Select(index => Point(firstMonth.AddMonths(index).ToDateTime(TimeOnly.MinValue).ToString("MMM", Spanish).ToLowerInvariant(), 0, Money(0), Color.FromRgb(81, 157, 191)))
+                .Select(index => TimelinePoint(firstMonth.AddMonths(index).ToDateTime(TimeOnly.MinValue).ToString("MMM", Spanish).ToLowerInvariant(), [], selectedGalpon))
                 .ToList();
         }
 
@@ -442,8 +483,8 @@ public sealed class SalesAnalysisViewModel : INotifyPropertyChanged
                 {
                     var start = firstMonth.AddMonths(index);
                     var end = start.AddMonths(1).AddDays(-1);
-                    var value = guides.Where(guide => guide.Date >= start && guide.Date <= end).Sum(guide => SaleForSelection(guide, selectedGalpon));
-                    return Point(start.ToDateTime(TimeOnly.MinValue).ToString("MMM", Spanish).ToLowerInvariant(), value, Money(value), Color.FromRgb(81, 157, 191));
+                    var bucketGuides = guides.Where(guide => guide.Date >= start && guide.Date <= end).ToList();
+                    return TimelinePoint(start.ToDateTime(TimeOnly.MinValue).ToString("MMM", Spanish).ToLowerInvariant(), bucketGuides, selectedGalpon);
                 })
                 .ToList();
         }
@@ -454,10 +495,20 @@ public sealed class SalesAnalysisViewModel : INotifyPropertyChanged
             {
                 var start = new DateOnly(year, 1, 1);
                 var end = new DateOnly(year, 12, 31);
-                var value = guides.Where(guide => guide.Date >= start && guide.Date <= end).Sum(guide => SaleForSelection(guide, selectedGalpon));
-                return Point(year.ToString(CultureInfo.InvariantCulture), value, Money(value), Color.FromRgb(81, 157, 191));
+                var bucketGuides = guides.Where(guide => guide.Date >= start && guide.Date <= end).ToList();
+                return TimelinePoint(year.ToString(CultureInfo.InvariantCulture), bucketGuides, selectedGalpon);
             })
             .ToList();
+    }
+
+    private static SalesAnalysisPoint TimelinePoint(string label, IReadOnlyList<GuideDraft> guides, string selectedGalpon)
+    {
+        var sale = guides.Sum(guide => SaleForSelection(guide, selectedGalpon));
+        var netWeight = guides.Sum(guide => NetForSelection(guide, selectedGalpon));
+        return Point(label, sale, Money(sale), Color.FromRgb(81, 157, 191)) with
+        {
+            WeightDisplayValue = $"{netWeight.ToString("N1", Spanish)} kg"
+        };
     }
 
     private static IReadOnlyList<SalesAnalysisPoint> BuildGalponAverages(IReadOnlyList<GuideDraft> guides, string selectedGalpon)
@@ -494,14 +545,74 @@ public sealed class SalesAnalysisViewModel : INotifyPropertyChanged
             var inBucket = guides.Where(guide => guide.Date >= bucket.Start && guide.Date <= bucket.End).ToList();
             var buche = inBucket.Sum(guide => DiscountAmountForGalpon(guide, "Buche", selectedGalpon));
             var reposition = inBucket.Sum(guide => DiscountAmountForGalpon(guide, "Reposición", selectedGalpon));
+            var bucheWeight = inBucket.Sum(guide => DiscountWeightForGalpon(guide, "Buche", selectedGalpon));
+            var repositionWeight = inBucket.Sum(guide => DiscountWeightForGalpon(guide, "Reposición", selectedGalpon));
             return new SalesAnalysisPoint(bucket.Label, buche, Money(buche), Color.FromRgb(61, 168, 211))
             {
                 SecondaryValue = reposition,
                 SecondaryDisplayValue = Money(reposition),
-                SecondaryColor = Color.FromRgb(218, 113, 101)
+                SecondaryColor = Color.FromRgb(218, 113, 101),
+                WeightDisplayValue = $"{bucheWeight.ToString("N1", Spanish)} kg",
+                SecondaryWeightDisplayValue = $"{repositionWeight.ToString("N1", Spanish)} kg"
             };
         }).ToList();
     }
+
+    private static decimal DiscountWeightForGalpon(GuideDraft guide, string type, string selectedGalpon)
+    {
+        var matching = guide.Adjustments.Where(adjustment => adjustment.Type == type).ToList();
+        static decimal AssignedWeight(AdjustmentDraft adjustment) => adjustment.Quantity * adjustment.KgPerUnit;
+        if (selectedGalpon == "*") return matching.Sum(AssignedWeight);
+
+        var individual = matching
+            .Where(adjustment => adjustment.IsIndividual && string.Equals(adjustment.Galpon, selectedGalpon, StringComparison.OrdinalIgnoreCase))
+            .Sum(AssignedWeight);
+        var general = matching.Where(adjustment => !adjustment.IsIndividual).Sum(AssignedWeight);
+        var guideSale = GuideCalculator.SaleTotal(guide);
+        return individual + (guideSale == 0 ? 0 : general * SaleForSelection(guide, selectedGalpon) / guideSale);
+    }
+
+    private static IReadOnlyList<SalesAnalysisPoint> BuildPaymentMethods(IReadOnlyList<GuideDraft> guides, string selectedGalpon)
+    {
+        var totals = guides
+            .SelectMany(guide => guide.Payments.Select(payment => new
+            {
+                payment.Method,
+                Amount = PaymentAmountForGalpon(guide, payment, selectedGalpon)
+            }))
+            .Where(payment => !string.IsNullOrWhiteSpace(payment.Method))
+            .GroupBy(payment => payment.Method.Trim(), StringComparer.OrdinalIgnoreCase)
+            .Select(group => new { Method = group.Key, Amount = group.Sum(payment => payment.Amount) })
+            .Where(payment => payment.Amount > 0)
+            .ToList();
+
+        var methodOrder = new[] { "Efectivo", "Yape", "BCP NC", "BCP Huevos", "Caja Ica", "Otro" };
+        return totals
+            .OrderBy(payment => Array.FindIndex(methodOrder, method => string.Equals(method, payment.Method, StringComparison.OrdinalIgnoreCase)) is var index && index >= 0 ? index : int.MaxValue)
+            .ThenBy(payment => payment.Method, StringComparer.CurrentCultureIgnoreCase)
+            .Select(payment => Point(payment.Method, payment.Amount, Money(payment.Amount), PaymentMethodColor(payment.Method)))
+            .ToList();
+    }
+
+    private static decimal PaymentAmountForGalpon(GuideDraft guide, PaymentDraft payment, string selectedGalpon)
+    {
+        if (selectedGalpon == "*") return payment.Amount;
+        if (payment.IsIndividual)
+            return string.Equals(payment.Galpon, selectedGalpon, StringComparison.OrdinalIgnoreCase) ? payment.Amount : 0;
+
+        var guideSale = GuideCalculator.SaleTotal(guide);
+        return guideSale == 0 ? 0 : payment.Amount * SaleForSelection(guide, selectedGalpon) / guideSale;
+    }
+
+    private static Color PaymentMethodColor(string method) => method.ToUpperInvariant() switch
+    {
+        "EFECTIVO" => Color.FromRgb(163, 181, 114),
+        "YAPE" => Color.FromRgb(188, 137, 231),
+        "BCP NC" => Color.FromRgb(192, 163, 222),
+        "BCP HUEVOS" => Color.FromRgb(240, 180, 77),
+        "CAJA ICA" => Color.FromRgb(230, 124, 124),
+        _ => Color.FromRgb(172, 178, 184)
+    };
 
     private static IReadOnlyList<(string Label, DateOnly Start, DateOnly End)> BuildTrendBuckets(
         IReadOnlyList<GuideDraft> guides, DateOnly today, string periodKey, DateOnly? rangeStart, DateOnly? rangeEnd)
@@ -729,9 +840,27 @@ public sealed record AnalysisGalponOption(string Name, string Label)
     public override string ToString() => Label;
 }
 
+public sealed record AnalysisCampaignOption(string GalponName, DateOnly StartDate, DateOnly EndDate, int GuideCount)
+{
+    private static readonly string[] MonthNames = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+
+    public string Label => StartDate.Year == EndDate.Year && StartDate.Month == EndDate.Month
+        ? MonthStamp(StartDate)
+        : $"{MonthStamp(StartDate)} – {MonthStamp(EndDate)}";
+
+    public string DateRangeText => StartDate == EndDate
+        ? ShortDate(StartDate)
+        : $"{ShortDate(StartDate)} – {ShortDate(EndDate)}";
+
+    private static string MonthStamp(DateOnly date) => $"{MonthNames[date.Month - 1]}{date:yy}";
+    private static string ShortDate(DateOnly date) => $"{date.Day:00} {MonthNames[date.Month - 1]} {date:yy}";
+}
+
 public sealed record SalesAnalysisPoint(string Label, decimal Value, string DisplayValue, Color Color)
 {
     public decimal SecondaryValue { get; init; }
     public string SecondaryDisplayValue { get; init; } = "";
     public Color SecondaryColor { get; init; } = Color.FromRgb(218, 113, 101);
+    public string WeightDisplayValue { get; init; } = "";
+    public string SecondaryWeightDisplayValue { get; init; } = "";
 }

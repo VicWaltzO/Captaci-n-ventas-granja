@@ -17,6 +17,7 @@
         <RowDefinition Height="Auto"/>
         <RowDefinition Height="280"/>
         <RowDefinition Height="230"/>
+        <RowDefinition Height="230"/>
       </Grid.RowDefinitions>
 
       <Grid>
@@ -46,12 +47,13 @@
                       Background="{DynamicResource InputBrush}" Foreground="{DynamicResource PrimaryTextBrush}"
                       BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"/>
           </StackPanel>
-          <CheckBox Content="Campaña del galpón"
+          <CheckBox Content="Campaña"
                     IsChecked="{Binding AutoPeriodToGalpon, Mode=TwoWay}"
                     IsEnabled="{Binding HasSpecificGalpon}"
+                    Checked="CampaignScope_Checked"
                     VerticalAlignment="Center" FontSize="10"
                     Foreground="{DynamicResource SecondaryTextBrush}"
-                    ToolTip="Ajusta el periodo desde la primera hasta la última venta confirmada del galpón elegido."/>
+                    ToolTip="Elige una campaña entre las ventas registradas para el galpón seleccionado."/>
         </WrapPanel>
       </Grid>
 
@@ -168,7 +170,32 @@
         </Grid>
       </Border>
 
-      <Grid Grid.Row="6" Margin="0,0,0,8">
+      <Border Grid.Row="6" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
+              Padding="0,13,0,8" Margin="0,0,0,16">
+        <Grid>
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+          <Grid Margin="0,0,0,7">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <TextBlock Text="Pagos por método · S/" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+              <TextBlock Text="Total aplicado" FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}"/>
+              <TextBlock Text="{Binding PaymentTotalText}" Margin="7,0,0,0" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
+            </StackPanel>
+          </Grid>
+          <TextBlock Grid.Row="1" Text="Importes agrupados por medio de pago" Margin="0,0,0,4" FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}"/>
+          <Grid Grid.Row="2">
+            <charts:AnalyticsChart Mode="Bars" Points="{Binding PaymentMethodPoints}"
+                                   AxisBrush="{DynamicResource BorderBrush}" LabelBrush="{DynamicResource SecondaryTextBrush}"
+                                   AutomationProperties.Name="{Binding PaymentMethodAccessibility}"
+                                   Visibility="{Binding HasPaymentData, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+            <TextBlock Text="{Binding PaymentEmptyMessage}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"
+                       Visibility="{Binding HasPaymentData, Converter={StaticResource InverseBooleanToVisibilityConverter}}"/>
+          </Grid>
+        </Grid>
+      </Border>
+
+      <Grid Grid.Row="7" Margin="0,0,0,8">
         <Grid.ColumnDefinitions><ColumnDefinition Width="1.05*"/><ColumnDefinition Width="1"/><ColumnDefinition Width="0.95*"/></Grid.ColumnDefinitions>
         <Border Grid.Column="0" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,12,16,0">
           <Grid>
@@ -191,9 +218,9 @@
         </Border>
       </Grid>
 
-      <Border Grid.Row="3" Grid.RowSpan="4" Background="{DynamicResource AppBackgroundBrush}"
+      <Border Grid.Row="3" Grid.RowSpan="5" Background="{DynamicResource AppBackgroundBrush}"
               Visibility="{Binding HasData, Converter={StaticResource InverseBooleanToVisibilityConverter}}"/>
-      <StackPanel Grid.Row="3" Grid.RowSpan="4" HorizontalAlignment="Center" VerticalAlignment="Center"
+      <StackPanel Grid.Row="3" Grid.RowSpan="5" HorizontalAlignment="Center" VerticalAlignment="Center"
                   Visibility="{Binding HasData, Converter={StaticResource InverseBooleanToVisibilityConverter}}">
         <TextBlock Text="{Binding EmptyMessage}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" TextAlignment="Center"/>
         <TextBlock Text="Selecciona otro periodo o confirma una guía para ver las tendencias." Margin="0,6,0,0" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" TextAlignment="Center"/>

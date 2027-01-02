@@ -1,5 +1,8 @@
 using System.Globalization;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 using VentasGranja.Desktop.ViewModels;
 
@@ -16,7 +19,7 @@ public sealed class AnalyticsChart : FrameworkElement
 {
     public static readonly DependencyProperty PointsProperty = DependencyProperty.Register(
         nameof(Points), typeof(IReadOnlyList<SalesAnalysisPoint>), typeof(AnalyticsChart),
-        new FrameworkPropertyMetadata(Array.Empty<SalesAnalysisPoint>(), FrameworkPropertyMetadataOptions.AffectsRender));
+        new FrameworkPropertyMetadata(Array.Empty<SalesAnalysisPoint>(), FrameworkPropertyMetadataOptions.AffectsRender, OnPointsChanged));
 
     public static readonly DependencyProperty ModeProperty = DependencyProperty.Register(
         nameof(Mode), typeof(AnalyticsChartMode), typeof(AnalyticsChart),
@@ -52,6 +55,121 @@ public sealed class AnalyticsChart : FrameworkElement
     {
         get => (Brush)GetValue(LabelBrushProperty);
         set => SetValue(LabelBrushProperty, value);
+    }
+
+    private string? _activeTooltipText;
+
+    public AnalyticsChart()
+    {
+        MouseMove += Chart_MouseMove;
+        MouseLeave += Chart_MouseLeave;
+        ToolTipService.SetInitialShowDelay(this, 100);
+        ToolTipService.SetShowDuration(this, 30000);
+        ToolTipService.SetPlacement(this, PlacementMode.Mouse);
+    }
+
+    private static void OnPointsChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e) =>
+        ((AnalyticsChart)sender).SetChartToolTip(null);
+
+    private void Chart_MouseMove(object sender, MouseEventArgs e)
+    {
+        var position = e.GetPosition(this);
+        var text = Mode switch
+        {
+            AnalyticsChartMode.Columns => ColumnToolTip(position),
+            AnalyticsChartMode.GroupedColumns => GroupedColumnToolTip(position),
+            _ => null
+        };
+        SetChartToolTip(text);
+    }
+
+    private void Chart_MouseLeave(object sender, MouseEventArgs e) => SetChartToolTip(null);
+
+    private string? ColumnToolTip(Point position)
+    {
+        if (Points.Count == 0 || ActualWidth < 20 || ActualHeight < 20) return null;
+        var top = 18d;
+        var bottom = ActualHeight - 25;
+        var plotHeight = Math.Max(1, bottom - top);
+        var plotWidth = Math.Max(1, ActualWidth - 12);
+        var maximum = Math.Max(1, Points.Max(point => point.Value));
+        var cellWidth = plotWidth / Points.Count;
+        var barWidth = Math.Clamp(cellWidth * 0.48, 8, 34);
+
+        for (var index = 0; index < Points.Count; index++)
+        {
+            var point = Points[index];
+            if (point.Value <= 0) continue;
+            var height = plotHeight * (double)(point.Value / maximum);
+            var x = 7 + index * cellWidth + (cellWidth - barWidth) / 2;
+            var rect = new Rect(x, bottom - height, barWidth, height);
+            if (!rect.Contains(position)) continue;
+            return $"{point.Label}\nVenta total: {point.DisplayValue}\nPeso asignado: {point.WeightDisplayValue}";
+        }
+
+        return null;
+    }
+
+    private string? GroupedColumnToolTip(Point position)
+    {
+        if (Points.Count == 0 || ActualWidth < 20 || ActualHeight < 20) return null;
+        var top = 18d;
+        var bottom = ActualHeight - 25;
+        var plotHeight = Math.Max(1, bottom - top);
+        var plotWidth = Math.Max(1, ActualWidth - 12);
+        var maximum = Math.Max(1, Points.Max(point => Math.Max(point.Value, point.SecondaryValue)));
+        var cellWidth = plotWidth / Points.Count;
+        var pairWidth = Math.Clamp(cellWidth * 0.58, 12, 46);
+        var barWidth = Math.Max(4, (pairWidth - 3) / 2);
+
+        for (var index = 0; index < Points.Count; index++)
+        {
+            var point = Points[index];
+            var center = 7 + index * cellWidth + cellWidth / 2;
+            var firstX = center - pairWidth / 2;
+            var secondX = firstX + barWidth + 3;
+            if (point.Value > 0 && ColumnRect(firstX, barWidth, point.Value, maximum, plotHeight, bottom).Contains(position))
+                return $"{point.Label}\nBuche: {point.DisplayValue}\nPeso asignado: {point.WeightDisplayValue}";
+            if (point.SecondaryValue > 0 && ColumnRect(secondX, barWidth, point.SecondaryValue, maximum, plotHeight, bottom).Contains(position))
+                return $"{point.Label}\nReposición: {point.SecondaryDisplayValue}\nPeso asignado: {point.SecondaryWeightDisplayValue}";
+        }
+
+        return null;
+    }
+
+    private static Rect ColumnRect(double x, double width, decimal value, decimal maximum, double plotHeight, double bottom)
+    {
+        var height = plotHeight * (double)(value / maximum);
+        return new Rect(x, bottom - height, width, height);
+    }
+
+    private void SetChartToolTip(string? text)
+    {
+        if (string.Equals(_activeTooltipText, text, StringComparison.Ordinal)) return;
+        _activeTooltipText = text;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            ToolTip = null;
+            return;
+        }
+
+        ToolTip = new ToolTip
+        {
+            Content = new TextBlock
+            {
+                Text = text,
+                TextWrapping = TextWrapping.Wrap,
+                FontFamily = new FontFamily("./Assets/Fonts/#Plus Jakarta Sans"),
+                FontSize = 10,
+                LineHeight = 16
+            },
+            Background = TryFindResource("SurfaceBrush") as Brush ?? Brushes.White,
+            Foreground = LabelBrush,
+            BorderBrush = AxisBrush,
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(10, 7, 10, 7),
+            Placement = PlacementMode.Mouse
+        };
     }
 
     protected override void OnRender(DrawingContext drawingContext)
