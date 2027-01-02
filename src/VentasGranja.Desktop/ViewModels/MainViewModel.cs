@@ -164,6 +164,7 @@ public sealed class WeightGroupViewModel : ObservableModel
     private bool _isEnsuringRows;
     private bool _isLoadingRows;
     private bool _isOrderingSectionDiscounts;
+    private bool _isWeighingsExpanded = true;
 
     public WeightGroupViewModel(string sex, decimal pricePerKg = 0, int sectionNumber = 1)
     {
@@ -192,8 +193,25 @@ public sealed class WeightGroupViewModel : ObservableModel
     public ObservableCollection<TareRowViewModel> Taras { get; } = [];
     public ObservableCollection<GrossBatchViewModel> Tandas { get; } = [];
     public ObservableCollection<WeighingRowViewModel> Weighings { get; } = [];
+    public bool IsWeighingsExpanded
+    {
+        get => _isWeighingsExpanded;
+        private set
+        {
+            if (!Set(ref _isWeighingsExpanded, value)) return;
+            Notify(nameof(WeighingsToggleText));
+            Notify(nameof(WeighingsToggleToolTip));
+        }
+    }
+    public string WeighingsToggleText => IsWeighingsExpanded ? "Ocultar" : "Mostrar";
+    public string WeighingsToggleToolTip => IsWeighingsExpanded ? "Ocultar tabla de pesos" : "Mostrar tabla de pesos";
     public ObservableCollection<AdjustmentViewModel> SectionDiscounts { get; } = [];
     public PaymentGroupViewModel PaymentGroup { get; }
+    public bool ToggleWeighingsExpanded()
+    {
+        IsWeighingsExpanded = !IsWeighingsExpanded;
+        return IsWeighingsExpanded;
+    }
     public ObservableCollection<PaymentViewModel> SectionPayments => PaymentGroup.Entries;
     public bool HasBucheDiscount => SectionDiscounts.Any(item => item.Type == "Buche");
     public bool HasRepositionDiscount => SectionDiscounts.Any(item => item.Type == "Reposición");

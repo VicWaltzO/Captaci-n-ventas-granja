@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 using System.Windows.Automation;
 using System.Windows.Interop;
@@ -575,6 +576,99 @@ public partial class MainWindow : Window
         {
             weightGroup.AddWeighingRow();
         }
+    }
+
+    private void ToggleWeighingTable_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.DataContext is not WeightGroupViewModel weightGroup)
+            return;
+
+        var presenter = FindAncestor<ContentPresenter>(button);
+        var panel = presenter?.ContentTemplate?.FindName("WeighingsPanel", presenter) as FrameworkElement;
+        if (panel is null) return;
+
+        AnimateWeighingsPanel(panel, weightGroup.ToggleWeighingsExpanded());
+    }
+
+    private static void AnimateWeighingsPanel(FrameworkElement panel, bool expand)
+    {
+        var currentHeight = panel.ActualHeight;
+        var wasVisible = panel.Visibility == Visibility.Visible;
+        var currentOpacity = panel.Opacity;
+        var scale = panel.RenderTransform as ScaleTransform ?? new ScaleTransform(1, 1);
+        var currentScaleY = scale.ScaleY;
+
+        panel.RenderTransform = scale;
+        panel.BeginAnimation(FrameworkElement.HeightProperty, null);
+        panel.BeginAnimation(UIElement.OpacityProperty, null);
+        scale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+
+        if (expand)
+        {
+            panel.Visibility = Visibility.Visible;
+            panel.Height = double.NaN;
+            var availableWidth = panel.Parent is FrameworkElement parent && parent.ActualWidth > 0
+                ? parent.ActualWidth
+                : Math.Max(panel.ActualWidth, 1);
+            panel.Measure(new Size(availableWidth, double.PositiveInfinity));
+            var expandedHeight = Math.Max(panel.DesiredSize.Height, currentHeight);
+
+            panel.Height = wasVisible ? currentHeight : 0;
+            panel.Opacity = wasVisible ? currentOpacity : 0;
+            scale.ScaleY = wasVisible ? currentScaleY : 0.94;
+
+            var heightAnimation = new DoubleAnimation(panel.Height, expandedHeight, TimeSpan.FromMilliseconds(340))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+            heightAnimation.Completed += (_, _) => ResetWeighingsPanelAnimation(panel, scale, collapsed: false);
+            panel.BeginAnimation(FrameworkElement.HeightProperty, heightAnimation);
+            panel.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(panel.Opacity, 1, TimeSpan.FromMilliseconds(260))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
+            scale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(scale.ScaleY, 1, TimeSpan.FromMilliseconds(340))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
+            return;
+        }
+
+        if (!wasVisible || currentHeight <= 0)
+        {
+            panel.Visibility = Visibility.Collapsed;
+            ResetWeighingsPanelAnimation(panel, scale, collapsed: true);
+            return;
+        }
+
+        panel.Height = currentHeight;
+        panel.Opacity = currentOpacity;
+        scale.ScaleY = currentScaleY;
+        var collapseAnimation = new DoubleAnimation(currentHeight, 0, TimeSpan.FromMilliseconds(300))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
+        };
+        collapseAnimation.Completed += (_, _) => ResetWeighingsPanelAnimation(panel, scale, collapsed: true);
+        panel.BeginAnimation(FrameworkElement.HeightProperty, collapseAnimation);
+        panel.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(currentOpacity, 0, TimeSpan.FromMilliseconds(220))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+        });
+        scale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(currentScaleY, 0.94, TimeSpan.FromMilliseconds(300))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
+        });
+    }
+
+    private static void ResetWeighingsPanelAnimation(FrameworkElement panel, ScaleTransform scale, bool collapsed)
+    {
+        if (collapsed) panel.Visibility = Visibility.Collapsed;
+        panel.BeginAnimation(FrameworkElement.HeightProperty, null);
+        panel.BeginAnimation(UIElement.OpacityProperty, null);
+        scale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+        panel.Height = double.NaN;
+        panel.Opacity = 1;
+        scale.ScaleY = 1;
     }
 
     private void WeighingCell_PreviewKeyDown(object sender, KeyEventArgs e)
