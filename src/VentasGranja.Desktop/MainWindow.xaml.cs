@@ -292,6 +292,50 @@ public partial class MainWindow : Window
         }
     }
 
+    private void ExportBackup_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new SaveFileDialog
+        {
+            Title = "Guardar respaldo de Ventas Granja",
+            Filter = "Respaldo de Ventas Granja (*.db)|*.db",
+            DefaultExt = ".db",
+            AddExtension = true,
+            CheckPathExists = true,
+            OverwritePrompt = true,
+            FileName = $"VentasGranja-respaldo-{DateTime.Now:yyyyMMdd-HHmm}.db",
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
+        };
+
+        if (dialog.ShowDialog(this) != true) return;
+
+        if (!_viewModel.FlushSave())
+        {
+            new AlertWindow("No se pudo exportar el respaldo", _viewModel.SaveStatus, _isDarkMode)
+            {
+                Owner = this
+            }.ShowDialog();
+            return;
+        }
+
+        try
+        {
+            _database.ExportBackup(dialog.FileName);
+            var sizeMb = new FileInfo(dialog.FileName).Length / 1024d / 1024d;
+            var message = $"Se guardó una copia completa en:\n{dialog.FileName}\n\nTamaño: {sizeMb:N1} MB.";
+            new AlertWindow("Respaldo exportado", message, _isDarkMode, isSuccess: true)
+            {
+                Owner = this
+            }.ShowDialog();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SqliteException or ArgumentException)
+        {
+            new AlertWindow("No se pudo exportar el respaldo", exception.Message, _isDarkMode)
+            {
+                Owner = this
+            }.ShowDialog();
+        }
+    }
+
     private void SalesPage_EditGuideRequested(ConfirmedGuideSummary guide)
     {
         if (!_viewModel.EditConfirmedGuide(guide.Id))

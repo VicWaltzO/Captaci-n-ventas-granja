@@ -187,6 +187,32 @@ public sealed class LocalDatabase
         return new BackupImportResult(importedCount, skippedDuplicateCount);
     }
 
+    public void ExportBackup(string destinationPath)
+    {
+        if (string.IsNullOrWhiteSpace(destinationPath))
+            throw new ArgumentException("Selecciona dónde guardar el respaldo.", nameof(destinationPath));
+
+        var fullDestinationPath = Path.GetFullPath(destinationPath);
+        if (string.Equals(fullDestinationPath, Path.GetFullPath(_databasePath), StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Elige otro archivo; ese es el que usa la app actualmente.");
+
+        var destinationFolder = Path.GetDirectoryName(fullDestinationPath);
+        if (string.IsNullOrWhiteSpace(destinationFolder))
+            throw new InvalidDataException("No se pudo determinar la carpeta de destino.");
+        Directory.CreateDirectory(destinationFolder);
+
+        var destinationConnectionString = new SqliteConnectionStringBuilder
+        {
+            DataSource = fullDestinationPath,
+            Mode = SqliteOpenMode.ReadWriteCreate
+        }.ToString();
+
+        using var sourceConnection = OpenConnection();
+        using var destinationConnection = new SqliteConnection(destinationConnectionString);
+        destinationConnection.Open();
+        sourceConnection.BackupDatabase(destinationConnection);
+    }
+
     private static void ValidateGuidesTable(SqliteConnection connection)
     {
         using var tableCommand = connection.CreateCommand();

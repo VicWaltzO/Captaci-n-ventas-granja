@@ -1725,7 +1725,11 @@ public sealed class GuideViewModel : ObservableModel
         RefreshTotals();
     }
 
-    public void FlushSave() => SaveDraft();
+    public bool FlushSave()
+    {
+        _saveTimer.Stop();
+        return SaveDraft();
+    }
 
     public void NavigateTo(string page)
     {

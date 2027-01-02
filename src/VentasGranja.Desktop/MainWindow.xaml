@@ -343,6 +343,16 @@
             <Button Grid.Column="1" Content="Importar archivo .db" Style="{StaticResource QuietButton}" Click="ImportBackup_Click" VerticalAlignment="Center"/>
           </Grid>
         </Border>
+        <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4" Padding="18" Margin="0,14,0,0">
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <StackPanel VerticalAlignment="Center" Margin="0,0,24,0">
+              <TextBlock Text="Exportar respaldo" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
+              <TextBlock Text="Guarda una copia completa .db con las guías, el borrador actual y las preferencias de esta PC." TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,7,0,0"/>
+            </StackPanel>
+            <Button Grid.Column="1" Content="Elegir ubicación…" Style="{StaticResource QuietButton}" Click="ExportBackup_Click" VerticalAlignment="Center"/>
+          </Grid>
+        </Border>
       </StackPanel>
     </Grid>
     </Grid>
