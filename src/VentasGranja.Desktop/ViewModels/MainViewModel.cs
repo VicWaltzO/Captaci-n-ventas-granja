@@ -199,19 +199,11 @@ public sealed class WeightGroupViewModel : ObservableModel
         private set
         {
             if (!Set(ref _isWeighingsExpanded, value)) return;
-            Notify(nameof(WeighingsToggleText));
-            Notify(nameof(WeighingsToggleToolTip));
         }
     }
-    public string WeighingsToggleText => IsWeighingsExpanded ? "Ocultar" : "Mostrar";
-    public string WeighingsToggleToolTip => IsWeighingsExpanded ? "Ocultar tabla de pesos" : "Mostrar tabla de pesos";
     public ObservableCollection<AdjustmentViewModel> SectionDiscounts { get; } = [];
     public PaymentGroupViewModel PaymentGroup { get; }
-    public bool ToggleWeighingsExpanded()
-    {
-        IsWeighingsExpanded = !IsWeighingsExpanded;
-        return IsWeighingsExpanded;
-    }
+    public void SetWeighingsExpanded(bool expanded) => IsWeighingsExpanded = expanded;
     public ObservableCollection<PaymentViewModel> SectionPayments => PaymentGroup.Entries;
     public bool HasBucheDiscount => SectionDiscounts.Any(item => item.Type == "Buche");
     public bool HasRepositionDiscount => SectionDiscounts.Any(item => item.Type == "Reposición");
@@ -1117,6 +1109,7 @@ public sealed class GuideViewModel : ObservableModel
     private bool _isSectionDiscountMode;
     private bool _isIndividualPaymentMode;
     private bool _pricesCopiedFromMachos;
+    private bool _areWeighingTablesExpanded = true;
     private string _currentPage = "Guide";
     private string _salesSearchText = "";
     private string _customersSearchText = "";
@@ -1280,6 +1273,17 @@ public sealed class GuideViewModel : ObservableModel
     public DateTime Date { get => _date; set { if (Set(ref _date, value)) MarkDirty(); } }
     public string SaveStatus { get => _saveStatus; private set => Set(ref _saveStatus, value); }
     public bool IsConfirmed { get => _isConfirmed; private set => Set(ref _isConfirmed, value); }
+    public string WeighingTablesToggleText => _areWeighingTablesExpanded ? "Ocultar pesadas" : "Mostrar pesadas";
+    public string WeighingTablesToggleToolTip => _areWeighingTablesExpanded ? "Ocultar todas las tablas de pesadas" : "Mostrar todas las tablas de pesadas";
+    public bool ToggleWeighingTables()
+    {
+        _areWeighingTablesExpanded = !_areWeighingTablesExpanded;
+        foreach (var section in Galpones.SelectMany(galpon => galpon.SectionCards))
+            section.SetWeighingsExpanded(_areWeighingTablesExpanded);
+        Notify(nameof(WeighingTablesToggleText));
+        Notify(nameof(WeighingTablesToggleToolTip));
+        return _areWeighingTablesExpanded;
+    }
     public bool IsSectionDiscountMode
     {
         get => _isSectionDiscountMode;
@@ -1838,7 +1842,12 @@ public sealed class GuideViewModel : ObservableModel
 
         galpon.Changed += (_, _) => MarkDirty();
         galpon.PriceChanged += HandleSectionPriceChanged;
-        galpon.SectionLayoutChanged += RefreshGalponLayoutRows;
+        galpon.SectionLayoutChanged += () =>
+        {
+            foreach (var section in galpon.SectionCards)
+                section.SetWeighingsExpanded(_areWeighingTablesExpanded);
+            RefreshGalponLayoutRows();
+        };
         galpon.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(GalponViewModel.Name)) RefreshDiscountTargets();

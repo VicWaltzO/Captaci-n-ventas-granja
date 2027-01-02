@@ -578,16 +578,14 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ToggleWeighingTable_Click(object sender, RoutedEventArgs e)
+    private void ToggleWeighingTables_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button button || button.DataContext is not WeightGroupViewModel weightGroup)
-            return;
-
-        var presenter = FindAncestor<ContentPresenter>(button);
-        var panel = presenter?.ContentTemplate?.FindName("WeighingsPanel", presenter) as FrameworkElement;
-        if (panel is null) return;
-
-        AnimateWeighingsPanel(panel, weightGroup.ToggleWeighingsExpanded());
+        var expand = _viewModel.ToggleWeighingTables();
+        var panels = FindVisualChildren<FrameworkElement>(GalponLayoutRowsControl)
+            .Where(panel => panel.Name == "WeighingsPanel")
+            .ToList();
+        foreach (var panel in panels)
+            AnimateWeighingsPanel(panel, expand);
     }
 
     private static void AnimateWeighingsPanel(FrameworkElement panel, bool expand)
@@ -595,7 +593,9 @@ public partial class MainWindow : Window
         var currentHeight = panel.ActualHeight;
         var wasVisible = panel.Visibility == Visibility.Visible;
         var currentOpacity = panel.Opacity;
-        var scale = panel.RenderTransform as ScaleTransform ?? new ScaleTransform(1, 1);
+        var scale = panel.RenderTransform as ScaleTransform;
+        if (scale is null || scale.IsFrozen)
+            scale = scale?.Clone() ?? new ScaleTransform(1, 1);
         var currentScaleY = scale.ScaleY;
 
         panel.RenderTransform = scale;
@@ -784,6 +784,16 @@ public partial class MainWindow : Window
             if (FindVisualChild<T>(child) is { } descendant) return descendant;
         }
         return null;
+    }
+
+    private static IEnumerable<T> FindVisualChildren<T>(DependencyObject parent) where T : DependencyObject
+    {
+        if (parent is T match) yield return match;
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            foreach (var descendant in FindVisualChildren<T>(VisualTreeHelper.GetChild(parent, index)))
+                yield return descendant;
+        }
     }
 
     private void Confirm_Click(object sender, RoutedEventArgs e)
