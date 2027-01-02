@@ -506,8 +506,25 @@ public partial class MainWindow : Window
             _viewModel.RemoveSection(section);
     }
 
-    private void MoveDiscountButtons_Click(object sender, RoutedEventArgs e) =>
-        _viewModel.IsSectionDiscountMode = !_viewModel.IsSectionDiscountMode;
+    private void ScopeSelector_Checked(object sender, RoutedEventArgs e)
+    {
+        if (sender is not RadioButton { Tag: string scope }) return;
+        switch (scope)
+        {
+            case "Discount.General":
+                _viewModel.IsSectionDiscountMode = false;
+                break;
+            case "Discount.Individual":
+                _viewModel.IsSectionDiscountMode = true;
+                break;
+            case "Payment.General":
+                _viewModel.IsIndividualPaymentMode = false;
+                break;
+            case "Payment.Individual":
+                _viewModel.IsIndividualPaymentMode = true;
+                break;
+        }
+    }
 
     // Only non-primary galpones expose this action in the template.
     private void RemoveGalpon_Click(object sender, RoutedEventArgs e)
@@ -551,9 +568,6 @@ public partial class MainWindow : Window
     {
         if (sender is Button { DataContext: AdjustmentViewModel adjustment }) _viewModel.RemoveAdjustment(adjustment);
     }
-    private void MovePaymentMode_Click(object sender, RoutedEventArgs e) =>
-        _viewModel.IsIndividualPaymentMode = !_viewModel.IsIndividualPaymentMode;
-
     private void PaymentMethodToggle_Changed(object sender, RoutedEventArgs e)
     {
         if (sender is not CheckBox checkBox ||
