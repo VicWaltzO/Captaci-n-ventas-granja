@@ -110,11 +110,12 @@ public static class ClientSalePdfExporter
         var rowHeight = rows.Count switch
         {
             <= 0 => 22f,
-            <= 12 => 19f,
-            <= 24 => 14.2f,
-            _ => 10.5f
+            <= 12 => 22f,
+            <= 24 => 14.5f,
+            _ => 10.2f
         };
-        var fontSize = rows.Count > 24 ? 6.7f : rows.Count > 12 ? 7.1f : 8f;
+        var fontSize = rows.Count > 24 ? 5.5f : rows.Count > 12 ? 7f : 8f;
+        var detailFontSize = rows.Count > 24 ? 4.05f : rows.Count > 12 ? 5f : 5.8f;
         var y = tableTop + headerHeight;
 
         if (rows.Count == 0)
@@ -134,7 +135,7 @@ public static class ClientSalePdfExporter
                     canvas.DrawRect(new SKRect(Margin, rowTop, PageWidth - Margin, rowTop + rowHeight), alternate);
                 }
 
-                var baseline = rowTop + Math.Min(rowHeight - 2, rowHeight * 0.72f);
+                var baseline = rows.Count > 24 ? rowTop + 4.1f : rowTop + (rows.Count > 12 ? 6.8f : 10.4f);
                 var rowValues = new[]
                 {
                     row.Galpon,
@@ -153,6 +154,9 @@ public static class ClientSalePdfExporter
                     DrawText(canvas, FitText(rowValues[column], widths[column] - 10, fontSize, regular), textX, baseline, fontSize, column == 6 ? semibold : regular, Ink, alignRight ? SKTextAlign.Right : SKTextAlign.Left);
                     x += widths[column];
                 }
+
+                var detailBaseline = rows.Count > 24 ? rowTop + 9f : rowTop + rowHeight - 1.4f;
+                DrawText(canvas, FitText(row.WeighingDetails, ContentWidth - 10, detailFontSize, regular), Margin + 5, detailBaseline, detailFontSize, regular, Muted);
                 DrawLine(canvas, Margin, rowTop + rowHeight, PageWidth - Margin, rowTop + rowHeight, Rule, 0.45f);
                 y += rowHeight;
             }
@@ -175,17 +179,17 @@ public static class ClientSalePdfExporter
         };
 
         using (var fill = Fill(Soft))
-            canvas.DrawRoundRect(new SKRect(Margin, top, PageWidth - Margin, top + 47), 5, 5, fill);
+            canvas.DrawRoundRect(new SKRect(Margin, top, PageWidth - Margin, top + 42), 5, 5, fill);
 
         var metricWidth = ContentWidth / metrics.Length;
         for (var index = 0; index < metrics.Length; index++)
         {
             var left = Margin + index * metricWidth + 9;
-            DrawText(canvas, metrics[index].Label, left, top + 17, 6.2f, semibold, Muted);
-            DrawText(canvas, metrics[index].Value, left, top + 34, 8f, semibold, Ink);
+            DrawText(canvas, metrics[index].Label, left, top + 15, 6.2f, semibold, Muted);
+            DrawText(canvas, metrics[index].Value, left, top + 31, 7.8f, semibold, Ink);
         }
 
-        var financialTop = top + 68;
+        var financialTop = top + 58;
         var adjustmentTotal = GuideCalculator.AdjustmentTotal(guide);
         var chargeTotal = GuideCalculator.ChargesTotal(guide);
         var financialItems = new (string Label, string Amount)[]
@@ -202,10 +206,14 @@ public static class ClientSalePdfExporter
             var column = index % 2;
             var row = index / 2;
             var left = Margin + column * itemWidth;
-            var baseline = financialTop + row * 20;
+            var baseline = financialTop + row * 17;
             DrawText(canvas, financialItems[index].Label, left, baseline, 7.2f, regular, Muted);
             DrawText(canvas, financialItems[index].Amount, left + itemWidth - 2, baseline, 8f, semibold, Ink, SKTextAlign.Right);
         }
+
+        var adjustmentDetails = BuildShortDiscountDetails(guide);
+        DrawText(canvas, "AJUSTES", Margin, financialTop + 37, 6.4f, semibold, Muted);
+        DrawText(canvas, FitText(adjustmentDetails, ContentWidth - 57, 6.5f, regular), Margin + 57, financialTop + 37, 6.5f, regular, Ink);
 
         var methodAmounts = guide.Payments
             .Where(payment => payment.Amount != 0)
@@ -213,7 +221,7 @@ public static class ClientSalePdfExporter
             .Select(group => $"{group.Key} {Money(group.Sum(payment => payment.Amount))}")
             .ToList();
         var methodText = methodAmounts.Count == 0 ? "Sin pagos registrados" : string.Join("   ·   ", methodAmounts);
-        var paymentTop = financialTop + 53;
+        var paymentTop = financialTop + 52;
         DrawText(canvas, "MEDIOS DE PAGO", Margin, paymentTop, 6.4f, semibold, Muted);
         DrawText(canvas, FitText(methodText, ContentWidth, 7f, regular), Margin + 86, paymentTop, 7f, regular, Ink);
 
@@ -234,11 +242,68 @@ public static class ClientSalePdfExporter
                 group.Sum(entry => entry.Section.Taras.Sum(row => row.WeightKg)),
                 group.Sum(entry => entry.Section.Tandas.Sum(row => row.GrossKg)),
                 group.Sum(entry => GuideCalculator.NetWeight(entry.Section)),
-                group.Sum(entry => GuideCalculator.LotSaleAmount(entry.Section))))
+                group.Sum(entry => GuideCalculator.LotSaleAmount(entry.Section)),
+                BuildWeighingDetails(group.Select(entry => entry.Section))))
             .OrderBy(row => row.Galpon, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(row => row.Category, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
     }
+
+    private static string BuildWeighingDetails(IEnumerable<SexWeightDraft> sections)
+    {
+        var sectionList = sections.ToList();
+        var tareValues = sectionList
+            .SelectMany(section => section.Taras)
+            .Where(row => row.WeightKg > 0)
+            .OrderBy(row => row.Number)
+            .Select(row => row.WeightKg)
+            .ToList();
+        var grossValues = sectionList
+            .SelectMany(section => section.Tandas)
+            .Where(row => row.GrossKg > 0)
+            .OrderBy(row => row.Number)
+            .Select(row => row.GrossKg)
+            .ToList();
+        var weighingCount = Math.Max(tareValues.Count, grossValues.Count);
+        var previewLimit = weighingCount > 24 ? 8 : weighingCount > 12 ? 10 : 14;
+        return $"Pesadas · T: {FormatSeries(tareValues, previewLimit)} · B: {FormatSeries(grossValues, previewLimit)}";
+    }
+
+    private static string FormatSeries(IReadOnlyList<decimal> values, int previewLimit)
+    {
+        if (values.Count == 0) return "—";
+        var shown = values.Take(previewLimit).Select(value => value.ToString("0.0", CultureInfo.GetCultureInfo("es-PE")));
+        var rest = values.Count > previewLimit ? $" +{values.Count - previewLimit}" : string.Empty;
+        return string.Join(",", shown) + rest;
+    }
+
+    private static string BuildShortDiscountDetails(GuideDraft guide)
+    {
+        var details = guide.Adjustments
+            .Where(adjustment => adjustment.Type is "Buche" or "Reposición")
+            .Select(adjustment =>
+            {
+                var code = adjustment.Type == "Buche" ? "B" : "R";
+                var quantity = adjustment.Quantity.ToString("0.##", CultureInfo.GetCultureInfo("es-PE"));
+                var scope = adjustment.IsIndividual
+                    ? $"{Clean(adjustment.Galpon, "Galpón")} {ShortSex(adjustment.Sex)}"
+                    : "General";
+                var weight = adjustment.KgPerUnit > 0 ? $" · {adjustment.KgPerUnit.ToString("0.00", CultureInfo.GetCultureInfo("es-PE"))} kg" : string.Empty;
+                var amount = Money(GuideCalculator.AdjustmentAmount(guide, adjustment));
+                return $"{code}{quantity} · {scope}{weight} · {amount}";
+            })
+            .ToList();
+
+        return details.Count == 0 ? "Sin buche o reposición" : string.Join("   ·   ", details);
+    }
+
+    private static string ShortSex(string sex) => sex switch
+    {
+        "Machos" => "Macho",
+        "Hembras" => "Hembra",
+        "Mixto" => "Mixto",
+        _ => sex
+    };
 
     private static IEnumerable<SexWeightDraft> AllSections(GalponDraft galpon) =>
         Sections(galpon, "Machos")
@@ -344,5 +409,5 @@ public static class ClientSalePdfExporter
     private static string Clean(string? value, string fallback) => string.IsNullOrWhiteSpace(value) ? fallback : value.Trim();
 
     private sealed record SectionEntry(string Galpon, string Category, SexWeightDraft Section);
-    private sealed record SectionRow(string Galpon, string Category, int Birds, decimal TareKg, decimal GrossKg, decimal NetKg, decimal Sale);
+    private sealed record SectionRow(string Galpon, string Category, int Birds, decimal TareKg, decimal GrossKg, decimal NetKg, decimal Sale, string WeighingDetails);
 }
