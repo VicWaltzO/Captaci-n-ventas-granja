@@ -1,0 +1,106 @@
+<UserControl x:Class="VentasGranja.Desktop.Views.SalesAnalysisPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:charts="clr-namespace:VentasGranja.Desktop.Views"
+             Background="Transparent" FontFamily="./Assets/Fonts/#Plus Jakarta Sans">
+  <UserControl.Resources>
+    <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
+    <charts:InverseBooleanToVisibilityConverter x:Key="InverseBooleanToVisibilityConverter"/>
+  </UserControl.Resources>
+  <Grid Margin="22,16,22,20">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="1.2*"/>
+      <RowDefinition Height="*"/>
+    </Grid.RowDefinitions>
+
+    <Grid>
+      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <StackPanel>
+        <TextBlock Text="Análisis" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
+        <TextBlock Text="Ventas registradas en esta PC" Margin="0,3,0,0" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
+      </StackPanel>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+        <TextBlock Text="Periodo" Margin="0,0,9,0" FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center"/>
+        <ComboBox Width="176" Height="34" Padding="8,4"
+                  ItemsSource="{Binding PeriodOptions}"
+                  DisplayMemberPath="Label" SelectedValuePath="Key"
+                  SelectedValue="{Binding SelectedPeriodKey, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                  Background="{DynamicResource InputBrush}" Foreground="{DynamicResource PrimaryTextBrush}"
+                  BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"/>
+      </StackPanel>
+    </Grid>
+
+    <Grid Grid.Row="1" Margin="0,22,0,18">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="1"/><ColumnDefinition Width="*"/><ColumnDefinition Width="1"/><ColumnDefinition Width="*"/><ColumnDefinition Width="1"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+      <StackPanel Margin="0,0,14,0">
+        <TextBlock Text="VENTA POR LOTES" FontSize="9" FontWeight="SemiBold" Foreground="{DynamicResource MutedTextBrush}"/>
+        <TextBlock Text="{Binding SalesTotalText}" Margin="0,5,0,0" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Typography.NumeralAlignment="Tabular"/>
+        <TextBlock Text="{Binding GuideCountText}" Margin="0,2,0,0" FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}"/>
+      </StackPanel>
+      <Border Grid.Column="1" Width="1" Height="36" Background="{DynamicResource BorderBrush}" VerticalAlignment="Center"/>
+      <StackPanel Grid.Column="2" Margin="14,0">
+        <TextBlock Text="PESO NETO" FontSize="9" FontWeight="SemiBold" Foreground="{DynamicResource MutedTextBrush}"/>
+        <TextBlock Text="{Binding NetWeightText}" Margin="0,5,0,0" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Typography.NumeralAlignment="Tabular"/>
+        <TextBlock Text="en guías confirmadas" Margin="0,2,0,0" FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}"/>
+      </StackPanel>
+      <Border Grid.Column="3" Width="1" Height="36" Background="{DynamicResource BorderBrush}" VerticalAlignment="Center"/>
+      <StackPanel Grid.Column="4" Margin="14,0">
+        <TextBlock Text="AVES" FontSize="9" FontWeight="SemiBold" Foreground="{DynamicResource MutedTextBrush}"/>
+        <TextBlock Text="{Binding BirdTotalText}" Margin="0,5,0,0" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Typography.NumeralAlignment="Tabular"/>
+        <TextBlock Text="registradas" Margin="0,2,0,0" FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}"/>
+      </StackPanel>
+      <Border Grid.Column="5" Width="1" Height="36" Background="{DynamicResource BorderBrush}" VerticalAlignment="Center"/>
+      <StackPanel Grid.Column="6" Margin="14,0,0,0">
+        <TextBlock Text="SALDO PENDIENTE" FontSize="9" FontWeight="SemiBold" Foreground="{DynamicResource MutedTextBrush}"/>
+        <TextBlock Text="{Binding BalanceText}" Margin="0,5,0,0" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Typography.NumeralAlignment="Tabular"/>
+        <TextBlock Text="del periodo" Margin="0,2,0,0" FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}"/>
+      </StackPanel>
+    </Grid>
+
+    <Border Grid.Row="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,13,0,6">
+      <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <Grid Margin="0,0,0,6">
+          <TextBlock Text="{Binding TimelineCaption}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
+          <TextBlock Grid.Column="1" Text="{Binding GuideCountText}" HorizontalAlignment="Right" FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}"/>
+        </Grid>
+        <charts:AnalyticsChart x:Name="TimelineChart" Grid.Row="1" Mode="Columns" Points="{Binding TimelinePoints}"
+                               AxisBrush="{DynamicResource BorderBrush}" LabelBrush="{DynamicResource SecondaryTextBrush}"
+                               AutomationProperties.Name="{Binding TimelineAccessibility}"/>
+      </Grid>
+    </Border>
+
+    <Grid Grid.Row="3" Margin="0,10,0,0">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="1.05*"/><ColumnDefinition Width="1"/><ColumnDefinition Width="0.95*"/></Grid.ColumnDefinitions>
+      <Border Grid.Column="0" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,12,16,0">
+        <Grid>
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+          <TextBlock Text="Aves por categoría" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,5"/>
+          <charts:AnalyticsChart Grid.Row="1" Mode="Bars" Points="{Binding CategoryPoints}"
+                                 AxisBrush="{DynamicResource BorderBrush}" LabelBrush="{DynamicResource SecondaryTextBrush}"
+                                 AutomationProperties.Name="{Binding CategoryAccessibility}"/>
+        </Grid>
+      </Border>
+      <Border Grid.Column="1" Width="1" Background="{DynamicResource BorderBrush}"/>
+      <Border Grid.Column="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="16,12,0,0">
+        <Grid>
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+          <TextBlock Text="Clientes principales" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,5"/>
+          <charts:AnalyticsChart Grid.Row="1" Mode="Bars" Points="{Binding CustomerPoints}"
+                                 AxisBrush="{DynamicResource BorderBrush}" LabelBrush="{DynamicResource SecondaryTextBrush}"
+                                 AutomationProperties.Name="{Binding CustomerAccessibility}"/>
+        </Grid>
+      </Border>
+    </Grid>
+
+    <Border Grid.Row="2" Grid.RowSpan="2" Background="{DynamicResource AppBackgroundBrush}"
+            Visibility="{Binding HasData, Converter={StaticResource InverseBooleanToVisibilityConverter}}"/>
+    <StackPanel Grid.Row="2" Grid.RowSpan="2" HorizontalAlignment="Center" VerticalAlignment="Center"
+                Visibility="{Binding HasData, Converter={StaticResource InverseBooleanToVisibilityConverter}}">
+      <TextBlock Text="{Binding EmptyMessage}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" TextAlignment="Center"/>
+      <TextBlock Text="Confirma una guía para comenzar a ver tendencias y comparaciones." Margin="0,6,0,0" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" TextAlignment="Center"/>
+    </StackPanel>
+  </Grid>
+</UserControl>

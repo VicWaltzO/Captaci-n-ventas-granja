@@ -101,6 +101,7 @@ public partial class MainWindow : Window
         ["SidebarIconBrush"] = ("#797979", "#969696"),
         ["GuideNavAccentBrush"] = ("#0C8067", "#50C9A5"),
         ["SalesNavAccentBrush"] = ("#38689A", "#7EA9D8"),
+        ["AnalysisNavAccentBrush"] = ("#98681F", "#D9AD64"),
         ["CustomersNavAccentBrush"] = ("#72568D", "#B093D0"),
         ["SettingsNavAccentBrush"] = ("#8A6A36", "#D9B25F")
     };
@@ -116,6 +117,7 @@ public partial class MainWindow : Window
         _database = new LocalDatabase();
         _viewModel = new GuideViewModel(_database);
         DataContext = _viewModel;
+        SalesAnalysisPageView.Initialize(_database);
         SalesPageView.EditGuideRequested += SalesPage_EditGuideRequested;
         SalesPageView.DeleteGuideRequested += SalesPage_DeleteGuideRequested;
         SalesPageView.ExportGuideRequested += SalesPage_ExportGuideRequested;
@@ -255,6 +257,7 @@ public partial class MainWindow : Window
     {
         if (sender is not Button { Tag: string section }) return;
         _viewModel.NavigateTo(section);
+        if (section == "Analysis") SalesAnalysisPageView.Refresh();
         UpdateNavigationState();
     }
 
@@ -425,6 +428,7 @@ public partial class MainWindow : Window
     {
         SetNavigationItem(GuideNavBackground, GuideNavIcon, GuideNavLabel, _viewModel.IsGuidePage, "GuideNavAccentBrush");
         SetNavigationItem(SalesNavBackground, SalesNavIcon, SalesNavLabel, _viewModel.IsSalesPage, "SalesNavAccentBrush");
+        SetNavigationItem(AnalysisNavBackground, AnalysisNavIcon, AnalysisNavLabel, _viewModel.IsAnalysisPage, "AnalysisNavAccentBrush");
         SetNavigationItem(CustomersNavBackground, CustomersNavIcon, CustomersNavLabel, _viewModel.IsCustomersPage, "CustomersNavAccentBrush");
         SetNavigationItem(SettingsNavBackground, SettingsNavIcon, SettingsNavLabel, _viewModel.IsSettingsPage, "SettingsNavAccentBrush");
     }
