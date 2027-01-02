@@ -149,59 +149,66 @@ def make_guide(
     rng: random.Random,
     sequence: int,
     sale_date: date,
-    galpon_name: str,
+    galpon_names: list[str],
     cycle_day: int,
     cycle_duration: int,
     cycle_number: int,
 ) -> dict:
-    selected_sexes, _ = rng.choices(
-        SEX_COMBINATIONS, weights=[weight for _, weight in SEX_COMBINATIONS], k=1
-    )[0]
     customer = CUSTOMERS[(sequence - 1) % len(CUSTOMERS)]
-    galpon = {
-        "Name": galpon_name,
-        "Machos": empty_weight(),
-        "Hembras": empty_weight(),
-        "MachoSections": [],
-        "HembraSections": [],
-        "Mixtos": empty_weight(),
-        "MixtoSections": [],
-        "HasExplicitSections": True,
-    }
-
-    section_rows: list[tuple[str, dict, float, float]] = []
+    galpones = []
+    section_rows: list[tuple[str, str, dict, float, float]] = []
     section_targets = {
         "Machos": "MachoSections",
         "Hembras": "HembraSections",
         "Mixto": "MixtoSections",
     }
-    for sex in selected_sexes:
-        sections_for_sex = 2 if rng.random() < 0.12 else 1
-        for _ in range(sections_for_sex):
-            section, sale, average = make_section(
-                rng, sex, cycle_day, cycle_duration, cycle_number
-            )
-            galpon[section_targets[sex]].append(section)
-            section_rows.append((sex, section, sale, average))
+    for galpon_name in galpon_names:
+        galpon = {
+            "Name": galpon_name,
+            "Machos": empty_weight(),
+            "Hembras": empty_weight(),
+            "MachoSections": [],
+            "HembraSections": [],
+            "Mixtos": empty_weight(),
+            "MixtoSections": [],
+            "HasExplicitSections": True,
+        }
+        selected_sexes, _ = rng.choices(
+            SEX_COMBINATIONS, weights=[weight for _, weight in SEX_COMBINATIONS], k=1
+        )[0]
+        for sex in selected_sexes:
+            sections_for_sex = 2 if rng.random() < 0.12 else 1
+            for _ in range(sections_for_sex):
+                section, sale, average = make_section(
+                    rng, sex, cycle_day, cycle_duration, cycle_number
+                )
+                galpon[section_targets[sex]].append(section)
+                section_rows.append((galpon_name, sex, section, sale, average))
+        galpones.append(galpon)
 
-    sale_total = sum(row[2] for row in section_rows)
+    sale_total = sum(row[3] for row in section_rows)
     net_total = sum(
         sum(batch["GrossKg"] for batch in section["Tandas"])
         - sum(tare["WeightKg"] for tare in section["Taras"])
-        for _, section, _, _ in section_rows
+        for _, _, section, _, _ in section_rows
     )
-    birds_total = sum(section["TotalBaskets"] * section["BirdsPerBasket"] for _, section, _, _ in section_rows)
+    birds_total = sum(
+        section["TotalBaskets"] * section["BirdsPerBasket"]
+        for _, _, section, _, _ in section_rows
+    )
     guide_average_price = sale_total / max(0.01, net_total)
-    guide_average_weight = sum(average * section["TotalBaskets"] * section["BirdsPerBasket"]
-                               for _, section, _, average in section_rows) / max(1, birds_total)
+    guide_average_weight = sum(
+        average * section["TotalBaskets"] * section["BirdsPerBasket"]
+        for _, _, section, _, average in section_rows
+    ) / max(1, birds_total)
 
     individual_discounts = rng.random() < 0.5
     adjustments: list[dict] = []
     if rng.random() < 0.83:
         types = rng.sample(["Buche", "Reposición", "Cargo", "Desc."], k=rng.randint(1, 4))
         for adjustment_type in types:
-            targets = rng.sample(section_rows, k=1) if individual_discounts else [("", {}, 0, guide_average_weight)]
-            for sex, section, _, section_average in targets:
+            targets = rng.sample(section_rows, k=1) if individual_discounts else [("", "", {}, 0, guide_average_weight)]
+            for galpon_name, sex, section, _, section_average in targets:
                 is_individual = individual_discounts
                 if adjustment_type == "Buche":
                     birds = section["TotalBaskets"] * section["BirdsPerBasket"] if is_individual else birds_total
@@ -249,7 +256,7 @@ def make_guide(
         if item["IsAmountOverridden"]:
             amount = item["ManualAmount"]
         elif item["IsIndividual"]:
-            target = next(section for sex, section, _, _ in section_rows if section["SectionId"] == item["SectionId"])
+            target = next(section for _, _, section, _, _ in section_rows if section["SectionId"] == item["SectionId"])
             price = target["PricePerKg"]
             amount = item["Quantity"] * item["KgPerUnit"] * price
         else:
@@ -279,9 +286,9 @@ def make_guide(
                     "Amount": amount,
                     "AmountExpression": "",
                     "IsIndividual": individual_payments,
-                    "Galpon": galpon_name if target else "",
-                    "Sex": target[0] if target else "",
-                    "SectionId": target[1]["SectionId"] if target else str(uuid.UUID(int=0)),
+                    "Galpon": target[0] if target else "",
+                    "Sex": target[1] if target else "",
+                    "SectionId": target[2]["SectionId"] if target else str(uuid.UUID(int=0)),
                 }
             )
 
@@ -291,7 +298,7 @@ def make_guide(
         "GuideNumber": f"SYN-{sequence:04d}",
         "CustomerName": customer,
         "Date": sale_date.isoformat(),
-        "Galpones": [galpon],
+        "Galpones": galpones,
         "Adjustments": adjustments,
         "Payments": payments,
         "SectionDiscountMode": individual_discounts,
@@ -307,55 +314,76 @@ def build_guides(seed: int = 12027) -> tuple[list[dict], list[dict]]:
     total_days = 365
     cycle_count = 40
     c_cycle_index = 20
-    cycle_lengths = build_cycle_lengths(rng, cycle_count, total_days)
-    ordinary_cycle_count = cycle_count - 1
-    base_guides, extra_guides = divmod(total_guides - 5, ordinary_cycle_count)
-    ordinary_guide_counts = [base_guides + (1 if index < extra_guides else 0)
-                             for index in range(ordinary_cycle_count)]
+    cycle_lengths = build_cycle_lengths(rng, cycle_count - 1, total_days - 14)
+    cycle_lengths.insert(c_cycle_index, 14)
 
     guides: list[dict] = []
     cycle_report: list[dict] = []
     cursor = date(2026, 1, 1)
-    ordinary_cycle_number = 0
     sequence = 1
-    for cycle_index, duration in enumerate(cycle_lengths):
-        if cycle_index == c_cycle_index:
-            galpon_name = "1C"
-            guide_count = 5
-            offsets = date_offsets(guide_count, duration)
-        else:
-            galpon_name = "1A" if ordinary_cycle_number % 2 == 0 else "1B"
-            guide_count = ordinary_guide_counts[ordinary_cycle_number]
-            offsets = date_offsets(guide_count, duration)
-            ordinary_cycle_number += 1
+    c_code_pairs = [
+        (f"{index * 2 + 1}C", f"{index * 2 + 2}C") for index in range(6)
+    ]
 
-        for offset in offsets:
+    for cycle_index, duration in enumerate(cycle_lengths):
+        guide_count = total_guides // cycle_count
+        cycle_number = cycle_index + 1
+        galpon_number = cycle_index % 12 + 1
+        normal_names = [f"{galpon_number}A", f"{galpon_number}B"]
+        offsets = date_offsets(guide_count, duration)
+        c_replacements = {}
+        if cycle_index == c_cycle_index:
+            for pair_index, (first_code, second_code) in enumerate(c_code_pairs):
+                first_offset, second_offset = pair_index, pair_index + 7
+                first_guide_index = next(index for index, value in enumerate(offsets) if value == first_offset)
+                second_guide_index = next(index for index, value in enumerate(offsets) if value == second_offset)
+                c_replacements[first_guide_index] = [first_code, second_code]
+                c_replacements[second_guide_index] = [first_code, second_code]
+
+        for guide_index, offset in enumerate(offsets):
+            galpon_names = c_replacements.get(guide_index, normal_names)
             guides.append(
                 make_guide(
                     rng,
                     sequence,
                     cursor + timedelta(days=offset),
-                    galpon_name,
+                    list(galpon_names),
                     offset,
                     duration,
-                    cycle_index + 1,
+                    cycle_number,
                 )
             )
             sequence += 1
 
         cycle_report.append(
             {
-                "galpon": galpon_name,
+                "galpones": normal_names,
                 "inicio": cursor,
                 "fin": cursor + timedelta(days=duration - 1),
                 "dias": duration,
                 "guias": guide_count,
+                "ciclo_C": cycle_index == c_cycle_index,
             }
         )
         cursor += timedelta(days=duration)
 
+    all_galpon_codes = {
+        galpon["Name"] for guide in guides for galpon in guide["Galpones"]
+    }
+    c_appearances = sum(
+        1 for guide in guides for galpon in guide["Galpones"] if galpon["Name"].endswith("C")
+    )
+    c_code_counts = {
+        f"{number}C": sum(
+            1 for guide in guides for galpon in guide["Galpones"] if galpon["Name"] == f"{number}C"
+        )
+        for number in range(1, 13)
+    }
     assert len(guides) == total_guides
-    assert sum(guide["Galpones"][0]["Name"].endswith("C") for guide in guides) == 5
+    assert len(all_galpon_codes) == 36
+    assert all(len(guide["Galpones"]) == 2 for guide in guides)
+    assert c_appearances == 24
+    assert all(count == 2 for count in c_code_counts.values())
     return guides, cycle_report
 
 
@@ -410,11 +438,18 @@ def main() -> None:
 
     guides, cycles = build_guides()
     write_database(args.output.resolve(), guides, args.force)
-    c_appearances = sum(guide["Galpones"][0]["Name"].endswith("C") for guide in guides)
+    total_appearances = sum(len(guide["Galpones"]) for guide in guides)
+    c_appearances = sum(
+        1 for guide in guides for galpon in guide["Galpones"] if galpon["Name"].endswith("C")
+    )
+    all_galpon_codes = {
+        galpon["Name"] for guide in guides for galpon in guide["Galpones"]
+    }
     print(f"Base creada: {args.output.resolve()}")
     print(f"Guías confirmadas: {len(guides)}")
     print(f"Clientes únicos: {len({guide['CustomerName'] for guide in guides})}/{len(CUSTOMERS)}")
-    print(f"Apariciones de galpones C: {c_appearances}/{len(guides)} = {100 * c_appearances / len(guides):.1f}%")
+    print(f"Galpones presentes: {len(all_galpon_codes)}/36 (1A–12C)")
+    print(f"Apariciones de galpones C: {c_appearances}/{total_appearances} = {100 * c_appearances / total_appearances:.1f}%")
     print(f"Duración de ciclos: {min(cycle['dias'] for cycle in cycles)}–{max(cycle['dias'] for cycle in cycles)} días")
     print(f"Rango de fechas: {min(guide['Date'] for guide in guides)} – {max(guide['Date'] for guide in guides)}")
 
