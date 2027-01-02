@@ -110,12 +110,11 @@ public static class ClientSalePdfExporter
         var rowHeight = rows.Count switch
         {
             <= 0 => 22f,
-            <= 12 => 22f,
-            <= 24 => 14.5f,
-            _ => 10.2f
+            <= 12 => 19f,
+            <= 24 => 14.2f,
+            _ => 10.5f
         };
-        var fontSize = rows.Count > 24 ? 5.5f : rows.Count > 12 ? 7f : 8f;
-        var detailFontSize = rows.Count > 24 ? 4.05f : rows.Count > 12 ? 5f : 5.8f;
+        var fontSize = rows.Count > 24 ? 6.7f : rows.Count > 12 ? 7.1f : 8f;
         var y = tableTop + headerHeight;
 
         if (rows.Count == 0)
@@ -135,7 +134,7 @@ public static class ClientSalePdfExporter
                     canvas.DrawRect(new SKRect(Margin, rowTop, PageWidth - Margin, rowTop + rowHeight), alternate);
                 }
 
-                var baseline = rows.Count > 24 ? rowTop + 4.1f : rowTop + (rows.Count > 12 ? 6.8f : 10.4f);
+                var baseline = rowTop + Math.Min(rowHeight - 2, rowHeight * 0.72f);
                 var rowValues = new[]
                 {
                     row.Galpon,
@@ -155,8 +154,6 @@ public static class ClientSalePdfExporter
                     x += widths[column];
                 }
 
-                var detailBaseline = rows.Count > 24 ? rowTop + 9f : rowTop + rowHeight - 1.4f;
-                DrawText(canvas, FitText(row.WeighingDetails, ContentWidth - 10, detailFontSize, regular), Margin + 5, detailBaseline, detailFontSize, regular, Muted);
                 DrawLine(canvas, Margin, rowTop + rowHeight, PageWidth - Margin, rowTop + rowHeight, Rule, 0.45f);
                 y += rowHeight;
             }
@@ -242,39 +239,10 @@ public static class ClientSalePdfExporter
                 group.Sum(entry => entry.Section.Taras.Sum(row => row.WeightKg)),
                 group.Sum(entry => entry.Section.Tandas.Sum(row => row.GrossKg)),
                 group.Sum(entry => GuideCalculator.NetWeight(entry.Section)),
-                group.Sum(entry => GuideCalculator.LotSaleAmount(entry.Section)),
-                BuildWeighingDetails(group.Select(entry => entry.Section))))
+                group.Sum(entry => GuideCalculator.LotSaleAmount(entry.Section))))
             .OrderBy(row => row.Galpon, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(row => row.Category, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
-    }
-
-    private static string BuildWeighingDetails(IEnumerable<SexWeightDraft> sections)
-    {
-        var sectionList = sections.ToList();
-        var tareValues = sectionList
-            .SelectMany(section => section.Taras)
-            .Where(row => row.WeightKg > 0)
-            .OrderBy(row => row.Number)
-            .Select(row => row.WeightKg)
-            .ToList();
-        var grossValues = sectionList
-            .SelectMany(section => section.Tandas)
-            .Where(row => row.GrossKg > 0)
-            .OrderBy(row => row.Number)
-            .Select(row => row.GrossKg)
-            .ToList();
-        var weighingCount = Math.Max(tareValues.Count, grossValues.Count);
-        var previewLimit = weighingCount > 24 ? 8 : weighingCount > 12 ? 10 : 14;
-        return $"Pesadas · T: {FormatSeries(tareValues, previewLimit)} · B: {FormatSeries(grossValues, previewLimit)}";
-    }
-
-    private static string FormatSeries(IReadOnlyList<decimal> values, int previewLimit)
-    {
-        if (values.Count == 0) return "—";
-        var shown = values.Take(previewLimit).Select(value => value.ToString("0.0", CultureInfo.GetCultureInfo("es-PE")));
-        var rest = values.Count > previewLimit ? $" +{values.Count - previewLimit}" : string.Empty;
-        return string.Join(",", shown) + rest;
     }
 
     private static string BuildShortDiscountDetails(GuideDraft guide)
@@ -409,5 +377,5 @@ public static class ClientSalePdfExporter
     private static string Clean(string? value, string fallback) => string.IsNullOrWhiteSpace(value) ? fallback : value.Trim();
 
     private sealed record SectionEntry(string Galpon, string Category, SexWeightDraft Section);
-    private sealed record SectionRow(string Galpon, string Category, int Birds, decimal TareKg, decimal GrossKg, decimal NetKg, decimal Sale, string WeighingDetails);
+    private sealed record SectionRow(string Galpon, string Category, int Birds, decimal TareKg, decimal GrossKg, decimal NetKg, decimal Sale);
 }
