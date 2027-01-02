@@ -164,6 +164,7 @@ public sealed class WeightGroupViewModel : ObservableModel
     private bool _isEnsuringRows;
     private bool _isLoadingRows;
     private bool _isOrderingSectionDiscounts;
+    private bool _sectionDiscountPresentationRefreshScheduled;
     private bool _isWeighingsExpanded = true;
 
     public WeightGroupViewModel(string sex, decimal pricePerKg = 0, int sectionNumber = 1)
@@ -178,7 +179,7 @@ public sealed class WeightGroupViewModel : ObservableModel
             Notify(nameof(HasRepositionDiscount));
             Notify(nameof(HasCargoDiscount));
             Notify(nameof(HasExtraDiscount));
-            RefreshSectionDiscountPresentation();
+            ScheduleSectionDiscountPresentationRefresh();
         };
         Taras.CollectionChanged += (_, _) => { if (!_isEnsuringRows && !_isLoadingRows) Refresh(); };
         Tandas.CollectionChanged += (_, _) => { if (!_isEnsuringRows && !_isLoadingRows) Refresh(); };
@@ -426,6 +427,17 @@ public sealed class WeightGroupViewModel : ObservableModel
         for (var index = 0; index < SectionDiscounts.Count; index++)
             SectionDiscounts[index].ShowSectionDividerBefore =
                 HasBucheDiscount && HasRepositionDiscount && SectionDiscounts[index].Type == "Reposición";
+    }
+
+    private void ScheduleSectionDiscountPresentationRefresh()
+    {
+        if (_isOrderingSectionDiscounts || _sectionDiscountPresentationRefreshScheduled) return;
+        _sectionDiscountPresentationRefreshScheduled = true;
+        Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.DataBind, new Action(() =>
+        {
+            _sectionDiscountPresentationRefreshScheduled = false;
+            RefreshSectionDiscountPresentation();
+        }));
     }
 
     public void Load(SexWeightDraft draft)
